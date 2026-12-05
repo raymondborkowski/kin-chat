@@ -1,0 +1,66 @@
+/* Twelve (js/games/twelve.js). Colors from Kin/TwelveGame.swift (TwelvePalette) and the cyan share card. */
+.g-twelve { --game: #1495B0; }
+.twelve-game { --right: #4DBD73; --wrong: #F06B66; --tint: #1495B0; }
+@media (prefers-color-scheme: dark) { .g-twelve, .twelve-game { --game: #5ED6E5; --tint: #5ED6E5; } }
+.points-pill.twelve { background: var(--tint); }
+
+.twelve-scroll { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 8px 16px 16px; }
+.twelve-dots { display: flex; justify-content: center; gap: calc(var(--d) * .6); }
+.twelve-dot-group { display: flex; gap: calc(var(--d) * .25); }
+.twelve-dot {
+  width: var(--d); height: var(--d); border-radius: 50%; display: grid; place-items: center;
+  font: 900 calc(var(--d) * .5)/1 var(--font); color: rgb(41 31 26 / .8);
+}
+.twelve-dot.right { background: var(--right, #4DBD73); }
+.twelve-dot.wrong { background: var(--wrong, #F06B66); }
+.twelve-dot.open { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-surface) 15%, transparent); background: color-mix(in srgb, var(--on-surface) 4%, transparent); }
+.twelve-dot.current { box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--on-surface) 60%, transparent); }
+
+.twelve-question { padding: 18px; border-radius: 26px; background: var(--surface-container); display: flex; flex-direction: column; gap: 10px; animation: twelve-in .35s var(--ease) both; outline: none; }
+@keyframes twelve-in { from { opacity: 0; transform: translateX(24px); } }
+.twelve-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.twelve-topic { padding: 5px 10px; border-radius: 14px; font-size: 13px; font-weight: 700; color: hsl(var(--hue) 65% 30%); background: hsl(var(--hue) 65% 50% / .14); }
+@media (prefers-color-scheme: dark) { .twelve-topic { color: hsl(var(--hue) 75% 75%); background: hsl(var(--hue) 65% 50% / .2); } }
+.twelve-count { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+.twelve-question h2 { font: 700 22px/1.3 var(--font-display); text-align: center; padding: 6px 0; }
+
+.twelve-options { display: flex; flex-direction: column; gap: 10px; }
+.twelve-option {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 14px; text-align: left;
+  border: 0; border-radius: 18px; color: var(--on-surface);
+  background: var(--surface-low); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 10%, transparent), 0 1px 3px rgb(0 0 0 / .06);
+  transition: transform .12s var(--ease), opacity .2s, background-color .2s;
+}
+.twelve-option:active:not(:disabled) { transform: scale(.97); }
+.twelve-option:disabled { cursor: default; }
+.twelve-option.right { background: linear-gradient(rgb(255 255 255 / .25), transparent 50%), var(--right); color: var(--ink); box-shadow: 0 3px 8px color-mix(in srgb, var(--right) 35%, transparent); animation: pop .3s var(--ease-spring); }
+.twelve-option.wrong { background: linear-gradient(rgb(255 255 255 / .25), transparent 50%), var(--wrong); color: var(--ink); box-shadow: 0 3px 8px color-mix(in srgb, var(--wrong) 35%, transparent); }
+.twelve-option.faded { opacity: .45; }
+.twelve-letter { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 800 14px/1 var(--font-display); background: color-mix(in srgb, currentColor 10%, transparent); }
+.twelve-option-text { flex: 1; font: 600 16px/1.3 var(--font-display); }
+.twelve-mark { font: 900 20px/1 var(--font); }
+
+.twelve-fact { padding: 16px; border-radius: 22px; background: var(--surface-container); display: flex; flex-direction: column; gap: 8px; animation: pop-in .3s var(--ease) both; }
+.twelve-fact strong { font-size: 17px; }
+.twelve-fact.right strong { color: #2E8C57; }
+.twelve-fact.wrong strong { color: #C2413C; }
+@media (prefers-color-scheme: dark) { .twelve-fact.right strong { color: var(--right); } .twelve-fact.wrong strong { color: var(--wrong); } }
+.twelve-fact p { font-size: 15px; }
+.twelve-next { position: sticky; bottom: 0; background: var(--surface); padding-bottom: calc(16px + env(safe-area-inset-bottom)); margin-top: 0; }
+
+.twelve-result-dots { display: flex; justify-content: center; }
+.twelve-share-grid { display: flex; flex-direction: column; gap: 8px; }
+.twelve-share-row { display: flex; align-items: center; gap: 8px; }
+.twelve-share-row > span:first-child { width: 56px; font-size: 12px; font-weight: 700; color: var(--on-surface-variant); }
+.twelve-share-sq { width: 44px; height: 34px; border-radius: 10px; display: grid; place-items: center; font: 900 15px/1 var(--font); color: rgb(41 31 26 / .75); background: var(--wrong); }
+.twelve-share-sq.right { background: var(--right); }
+
+.twelve-review ol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.twelve-review li { display: flex; gap: 10px; align-items: flex-start; }
+.twelve-review li > div { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
+.twelve-review-mark { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 900 12px/1 var(--font); color: #fff; margin-top: 1px; }
+.twelve-review-mark.right { background: var(--right); }
+.twelve-review-mark.wrong { background: var(--wrong); }
+.twelve-answer { color: #2E8C57; }
+@media (prefers-color-scheme: dark) { .twelve-answer { color: var(--right); } }
+.twelve-help-example { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
