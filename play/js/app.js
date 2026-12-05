@@ -1,15 +1,15 @@
 // Kin-Chat's daily games on the web: sign in, join a group, then Today, League and Me (and switch groups).
-import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
+import { html, render, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import {
-  wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays, ordinal,
+  wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays,
 } from './core.js';
 import {
   state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
   person, nameOf, leagueWord, leagueDaily, myWord, myDaily, openGame, closeGame, openTab, openSettings, gamesOn, isOrganizer,
-  openTheirGame, closeTheirGame, openPerson, closePerson, playOf, boardWord, boardDaily, finishedToday, created,
+  openTheirGame, closeTheirGame, openPerson, closePerson, openPersonDay, closePersonDay, playOf, boardWord, boardDaily, finishedToday, created,
 } from './state.js';
 import { friendly } from './backend.js';
-import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown, Sheet, useToast } from './ui.js';
+import { Icon, GoogleLogo, Avatar, Countdown, Sheet, useToast } from './ui.js';
 import { WordGame } from './word.js';
 import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
@@ -365,7 +365,8 @@ function gameState(id) {
   if (id === 'word') {
     const r = myWord();
     if (r) return { status: 'done', line: r.solved ? `Solved in ${r.guesses} · +${wordPoints(r)}` : 'Missed it · +0', points: wordPoints(r), grid: r.grid };
-    const n = local.get(`word.${s.today}.${s.me.id}`, []).length;
+    // The Daily Word keeps its guesses under my account, like word.js (guessesKey).
+    const n = local.get(`word.${s.today}.${s.user.id}`, []).length;
     return n ? { status: 'midway', line: `${6 - n} ${6 - n === 1 ? 'guess' : 'guesses'} left` } : { status: 'fresh' };
   }
   const x = extra(id);
@@ -400,25 +401,37 @@ function myStreak() {
   return n;
 }
 
-/** Today's board across every game the group has on: points and games played, never grids or answers. */
+/** Today's board across every game the group has on: who's played how many, and points from the games I've finished. */
 function todayBoard() {
   const s = state;
-  const on = gamesOn();
   const rows = new Map();
-  const add = (id, points) => {
-    const row = rows.get(id) || { id, points: 0, played: 0 };
-    row.points += points; row.played++;
-    rows.set(id, row);
-  };
-  if (on.includes('word')) for (const r of boardWord().filter((r) => r.day === s.today)) add(r.person_id, wordPoints(r));
-  for (const r of boardDaily().filter((r) => r.day === s.today)) add(r.person_id, r.score || 0);
+  const row = (id) => rows.get(id) || rows.set(id, { id, points: 0, played: 0 }).get(id);
+  const today = (list) => list.filter((r) => r.day === s.today && person(r.person_id));
+  for (const r of today([...leagueWord(), ...leagueDaily()])) row(r.person_id).played++;
+  for (const r of today(boardWord())) row(r.person_id).points += wordPoints(r);
+  for (const r of today(boardDaily())) row(r.person_id).points += r.score || 0;
   const list = [...rows.values()].sort((a, b) => b.points - a.points || b.played - a.played || nameOf(a.id).localeCompare(nameOf(b.id)));
   list.forEach((r, i) => { const p = list[i - 1]; r.rank = p && p.points === r.points && p.played === r.played ? p.rank : i + 1; });
   return list;
 }
 
-/** The game to play next: anything half-done first, then the first not started, in the group's order. */
-const nextGame = (plan) => plan.find((g) => g.state.status === 'midway') || plan.find((g) => g.state.status === 'fresh');
+/** Someone's result for a game today, or undefined. */
+const todayRow = (personId, game) => (game === 'word' ? leagueWord() : leagueDaily().filter((r) => r.game === game))
+  .find((r) => r.person_id === personId && r.day === state.today);
+
+/** The others who've played a game today, in the group's usual order of people. */
+const othersPlayed = (game) => state.people.filter((p) => p.id !== state.me.id && todayRow(p.id, game)).map((p) => p.id);
+
+/** "Joan played", "Joan and Chris played", "Joan, Chris and 2 others played". Names only, never scores. */
+function playedLine(ids) {
+  const names = ids.map(nameOf);
+  return `${names.length <= 3 ? andList(names) : `${names.slice(0, 2).join(', ')} and ${names.length - 2} others`} played`;
+}
+
+/** "A", "A and B", "A, B and C". */
+const andList = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+const pointsWord = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
 
 function ProgressRow({ plan }) {
   const done = plan.filter((g) => g.state.status === 'done').length;
@@ -430,167 +443,137 @@ function ProgressRow({ plan }) {
       <strong>${done === plan.length ? 'All done today!' : `${done} of ${plan.length} done today`}</strong>
       <span class="progress-meta">
         ${streak > 0 ? html`<span class="streak">🔥 ${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>`
-          : html`<span class=${points ? 'pts' : ''}>${points ? `⭐ ${points} ${points === 1 ? 'point' : 'points'} today` : 'Play one to start a streak'}</span>`}
+          : html`<span class=${points ? 'pts' : ''}>${points ? `⭐ ${pointsWord(points)} today` : 'Play one to start a streak'}</span>`}
       </span>
     </span>
     <${Countdown} label="New games in" seconds=${false} />
   </section>`;
 }
 
-function UpNext({ game, st }) {
-  const number = state.puzzles[game.id]?.number;
-  const midway = st.status === 'midway';
-  return html`<section class=${`card up-next g-${game.id}`} aria-labelledby="up-next-title">
-    <div class="up-next-head">
-      <span class="game-icon big"><${GameIcon} game=${game} size=${game.emoji ? 34 : 30} /></span>
-      <span>
-        <span class="eyebrow up-next-eyebrow">${midway ? 'Pick up where you left off' : 'Up next'}</span>
-        <h2 id="up-next-title">${game.title}${number != null && html` <small>No. ${number}</small>`}</h2>
-      </span>
-    </div>
-    <p class="muted">${midway ? st.line : game.pitch}</p>
-    <button class="btn filled big wide game-btn" onClick=${() => openGame(game.id)}>${midway ? 'Continue' : 'Play'}</button>
-  </section>`;
-}
-
-function AllDone({ plan }) {
-  const board = todayBoard();
-  const mine = board.find((r) => r.id === state.me.id);
-  const points = plan.reduce((t, g) => t + (g.state.points || 0), 0);
-  const place = mine && board.length > 1 ? (mine.rank === 1 ? 'Top of the group today' : `${ordinal(mine.rank)} of ${board.length} in the group today`) : null;
-  return html`<section class="card all-done" aria-labelledby="all-done-title">
-    <span class="all-done-mark" aria-hidden="true"><${Icon} name="check" size=${36} /></span>
-    <h2 id="all-done-title">All ${plan.length} done</h2>
-    <p class="muted">${place ? `${place}. ` : ''}New puzzles at midnight.</p>
-    <p class="all-done-points" aria-label=${`${points} points today`}>+${points}</p>
-    <button class="btn outlined wide" onClick=${() => openTab('league')}>See the League</button>
-  </section>`;
-}
-
-function GameRow({ game, st }) {
-  const number = state.puzzles[game.id]?.number;
-  const cta = { fresh: 'Play', midway: 'Continue', done: 'Results', missing: 'Soon' }[st.status];
-  const line = st.status === 'done' ? st.line.replace(/ · \+\d+$/, '') : st.line || game.pitch;
-  return html`<li class=${`game-row g-${game.id} ${st.status}`}>
-    <button onClick=${() => st.status !== 'missing' && openGame(game.id)} disabled=${st.status === 'missing'}
-        aria-label=${`${game.title}${number ? `, No. ${number}` : ''}. ${line}${st.status === 'done' ? `. ${st.points} points` : ''}. ${cta}`}>
+/** One of today's games: what it is, where I am with it, who else has played, and one big button. */
+function GameRow({ game, st, next }) {
+  const missing = st.status === 'missing';
+  const cta = { fresh: 'Play', midway: 'Continue', done: 'See results', missing: 'Soon' }[st.status];
+  const status = {
+    fresh: 'Not started', midway: st.line || 'In progress', done: `Done · ${pointsWord(st.points || 0)}`, missing: 'Not ready yet',
+  }[st.status];
+  const others = othersPlayed(game.id);
+  return html`<li class=${`game-row g-${game.id} ${st.status} ${next ? 'next' : ''}`}>
+    <button class="game-row-btn" onClick=${() => !missing && openGame(game.id)} disabled=${missing}>
       <span class="game-icon"><${GameIcon} game=${game} /></span>
-      <span class="game-text"><strong>${game.title}</strong><span>${line}</span></span>
-      ${st.status === 'done'
-        ? html`<span class="row-points">+${st.points}<span class="done-mark"><${Icon} name="check" size=${20} /></span></span>`
-        : html`<span class="cta">${cta}</span>`}
+      <span class="game-text">
+        ${next && html`<span class="next-badge">Next</span>`}
+        <strong>${game.title}</strong>
+        <span class="game-status">${status}</span>
+        ${others.length > 0 && html`<span class="played-by">
+          <span class="avatar-row" aria-hidden="true">${others.slice(0, 4).map((id) => html`<${Avatar} person=${person(id)} size=${26} key=${id} />`)}</span>
+          <span>${playedLine(others)}</span>
+        </span>`}
+      </span>
+      <span class="cta">${cta}</span>
     </button>
   </li>`;
 }
 
-/** One person's game today, as the board shows it once I've played that game myself. */
-function resultDetail(id, row) {
-  const s = state;
-  if (id === 'word') return html`<${MiniGrid} grid=${row.grid} size=${5} /><span class="guess">${row.solved ? `${row.guesses}/6` : 'X/6'}</span>`;
-  if (id === 'groups') return html`<${MiniGrid} grid=${row.detail} kind="groups" size=${5} />`;
-  if (id === 'closest') return html`<span class="detail-line">Guessed ${closestFormat(Number(row.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`;
-  const x = extra(id);
-  return x?.cell?.(row, s.puzzles[id]) || html`<span class="detail-line">${x?.done(row, s.puzzles[id]) || 'Finished'}</span>`;
-}
-
-/** Tapped open under someone's row: each of their games today. Covered until I've played that game. */
-function PersonDay({ id }) {
-  const s = state;
-  const isMe = id === s.me.id;
-  return html`<div class="person-day">
-    ${groupGames().map((g) => {
-      const row = g.id === 'word' ? leagueWord().find((r) => r.person_id === id && r.day === s.today)
-        : leagueDaily().find((r) => r.person_id === id && r.day === s.today && r.game === g.id);
-      const iPlayed = isMe || gameState(g.id).status === 'done';
-      const points = row ? (g.id === 'word' ? wordPoints(row) : row.score) : null;
-      const Line = row && iPlayed ? 'button' : 'div';
-      return html`<${Line} class=${`person-game g-${g.id} ${Line === 'button' ? 'tappable' : ''}`} key=${g.id}
-          onClick=${Line === 'button' ? () => openTheirGame(id, g.id, s.today) : null}
-          aria-label=${Line === 'button' ? `See ${isMe ? 'your' : `${nameOf(id)}'s`} ${g.title}` : null}>
-        <span class="game-icon tiny"><${GameIcon} game=${g} size=${14} /></span>
-        <span class="person-game-name">${g.short || g.title}</span>
-        <span class="person-game-detail">${!row ? html`<span class="muted small">Not yet</span>`
-          : iPlayed ? resultDetail(g.id, row) : html`<span class="muted small">🙈 Play it to see</span>`}</span>
-        ${row && iPlayed && html`<span class="person-game-points">+${points}</span>`}
-        ${Line === 'button' && html`<span class="go" aria-hidden="true">›</span>`}
-      </${Line}>`;
-    })}
-    ${!isMe && html`<button class="btn text vs-link" onClick=${() => openPerson(id)}>You vs ${nameOf(id)} ›</button>`}
-  </div>`;
-}
-
+/** The group today: everyone who's played, best first. Tap someone for their page. */
 function GroupTodayBoard() {
   const s = useStore();
-  const [open, setOpen] = useState(null);
   const board = todayBoard();
-  const games = groupGames().length;
-  // Anyone with a result today has played, even a game whose scores I can't see yet.
-  const played = new Set([...board.map((r) => r.id), ...[...leagueWord(), ...leagueDaily()].filter((r) => r.day === s.today).map((r) => r.person_id)]);
-  const others = [...played].filter((id) => id !== s.me.id && person(id));
-  const locked = groupGames().filter((g) => !finishedToday(g.id)
-    && (g.id === 'word' ? leagueWord() : leagueDaily().filter((r) => r.game === g.id)).some((r) => r.day === s.today && r.person_id !== s.me.id));
+  const games = groupGames();
+  const played = new Set(board.map((r) => r.id));
+  // Others have played a game I haven't finished: their points for it wait until I have.
+  const locked = games.filter((g) => !finishedToday(g.id) && othersPlayed(g.id).length);
   const since = addDays(s.today, -14);
-  const recent = new Set([...boardWord(), ...boardDaily()].filter((r) => r.day >= since && r.day < s.today).map((r) => r.person_id));
-  const waiting = [...recent].filter((id) => !played.has(id) && id !== s.me.id && person(id));
+  const recent = new Set([...leagueWord(), ...leagueDaily()].filter((r) => r.day >= since && r.day < s.today).map((r) => r.person_id));
+  const waiting = s.people.filter((p) => recent.has(p.id) && !played.has(p.id) && p.id !== s.me.id);
   const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
+  // Ranks mean something once anyone has points I can see.
+  const scored = board.some((r) => r.points > 0);
+  const name = s.family?.name || 'Your group';
   return html`<section class="card group-board" aria-labelledby="group-board-title">
     <div class="card-head">
-      <h2 id="group-board-title" class="card-title">The group today</h2>
+      <h2 id="group-board-title" class="card-title">${name} today</h2>
       <button class="btn text" onClick=${() => openTab('league')}>League</button>
     </div>
-    ${!board.length && html`<p class="muted">${locked.length ? 'Finish a game to see how everyone did on it.' : "Nobody's played yet today. Be the first."}</p>
-      ${others.length > 0 && html`<p class="played-who"><span class="avatar-row">${others.slice(0, 4).map((id) => html`<${Avatar} person=${person(id)} size=${28} key=${id} />`)}</span>
-        ${others.slice(0, 3).map(nameOf).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''} ${others.length === 1 ? 'has' : 'have'} played</p>`}`}
+    ${!board.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
     <ol class="list">
-      ${board.map((r) => html`<li class=${`board-entry ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
-        <button class="list-row board-toggle" aria-expanded=${open === r.id} onClick=${() => setOpen(open === r.id ? null : r.id)}>
-          <span class="rank" aria-label=${`Rank ${r.rank}`}>${medal(r.rank) || r.rank}</span>
-          <span class="avatar-wrap"><${Avatar} person=${person(r.id)} size=${38} />${r.rank === 1 && r.points > 0 && html`<span class="crown" aria-hidden="true">👑</span>`}</span>
-          <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.played} of ${games} ${games === 1 ? 'game' : 'games'}</small></span>
+      ${board.map((r) => html`<li key=${r.id}>
+        <button class=${`list-row board-person ${r.id === s.me.id ? 'me' : ''}`} onClick=${() => openPersonDay(r.id)}>
+          <span class="rank" aria-label=${scored ? `Rank ${r.rank}` : null}>${!scored ? '' : r.points > 0 ? medal(r.rank) || r.rank : r.rank}</span>
+          <span class="avatar-wrap"><${Avatar} person=${person(r.id)} size=${44} />${r.rank === 1 && r.points > 0 && html`<span class="crown" aria-hidden="true">👑</span>`}</span>
+          <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.played} of ${games.length} ${games.length === 1 ? 'game' : 'games'}</small></span>
           <span class="list-trailing big-points">${r.points}<small>${r.points === 1 ? 'pt' : 'pts'}</small></span>
-          <span class=${`chev ${open === r.id ? 'up' : ''}`} aria-hidden="true"><${Icon} name="expand" size=${20} /></span>
+          <span class="go" aria-hidden="true">›</span>
         </button>
-        ${open === r.id && html`<${PersonDay} id=${r.id} />`}
       </li>`)}
     </ol>
-    ${waiting.length > 0 && html`<p class="muted small still-to-play">Still to play: ${waiting.slice(0, 3).map(nameOf).join(', ')}${waiting.length > 3 ? ` and ${waiting.length - 3} more` : ''}</p>`}
-    ${board.length > 0 && html`<p class="fine-print">Tap someone to see their games.${locked.length ? ` Scores from ${locked.map((g) => g.title).join(', ')} show once you've finished ${locked.length === 1 ? 'it' : 'them'}.` : ''}</p>`}
+    ${waiting.length > 0 && html`<div class="still-to-play">
+      <h3 class="sub-title">Still to play</h3>
+      <ul class="waiting">${waiting.map((p) => html`<li key=${p.id}><${Avatar} person=${p} size=${32} /><span>${firstName(p.name)}</span></li>`)}</ul>
+    </div>`}
+    ${board.length > 0 && html`<p class="fine-print">Tap someone to see their games.${locked.length
+      ? ` Points count only games you've finished. Finish ${andList(locked.map((g) => g.title))} to see everyone's.` : ''}</p>`}
   </section>`;
 }
 
 function Today() {
   const s = useStore();
-  const [picking, setPicking] = useState(false);
   const date = dayDate(s.today).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const plan = groupGames().map((g) => ({ game: g, state: gameState(g.id) }));
-  const next = nextGame(plan);
-  const rest = plan.filter((g) => g !== next);
+  const next = plan.find((g) => g.state.status === 'fresh' || g.state.status === 'midway');
   return html`<main class="tab-page" id="main">
+    <${GroupBar} />
     <header class="page-head">
-      <button class="group-chip" aria-haspopup="dialog" aria-label=${`${s.family?.name}. Switch group`} onClick=${() => setPicking(true)}>
-        <span aria-hidden="true">${groupEmoji(s.family)}</span><span class="group-chip-name">${s.family?.name || 'Your group'}</span>
-        <${Icon} name="expand" size=${20} />
-      </button>
-      <button class="icon-btn invite-btn" aria-label=${`Invite people to ${s.family?.name || 'this group'}`} onClick=${() => set({ inviting: true })}>
-        <${Icon} name="group" size=${22} /></button>
       <h1>Today</h1>
       <p class="muted">${date}</p>
     </header>
     <${InstallOffer} />
     <${ProgressRow} plan=${plan} />
-    ${next ? html`<${UpNext} game=${next.game} st=${next.state} key=${next.game.id} />` : plan.length > 0 && html`<${AllDone} plan=${plan} />`}
     <${AlertsNudge} played=${plan.some((g) => g.state.status === 'done')} />
-    ${rest.length > 0 && html`<section aria-labelledby="games-title">
-      <h2 id="games-title" class="section-title">${next ? 'Also today' : "Today's games"}</h2>
-      <ul class="game-rows card flush">${rest.map((g) => html`<${GameRow} game=${g.game} st=${g.state} key=${g.game.id} />`)}</ul>
-    </section>`}
+    <section aria-labelledby="games-title">
+      <h2 id="games-title" class="section-title">Today's games</h2>
+      <ul class="game-rows">${plan.map((g) => html`<${GameRow} game=${g.game} st=${g.state} next=${g === next} key=${g.game.id} />`)}</ul>
+    </section>
     <${GroupTodayBoard} />
-    <${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />
   </main>`;
 }
 
 // ---------------------------------------------------------------------------------------------
-// Groups: the picker sheet and group settings
+// Groups: the bar at the top of Today and League, the picker sheet and group settings
+
+/**
+ * In more than one group: a row of big buttons, one per group, to switch with a tap, then "＋ Groups".
+ * In just one: its name, plainly, and an Invite button.
+ */
+function GroupBar() {
+  const s = useStore();
+  const [picking, setPicking] = useState(false);
+  const bar = useRef();
+  const f = s.family;
+  // The current group in view, without moving the page itself.
+  useEffect(() => {
+    const on = bar.current?.querySelector('[aria-current]');
+    if (on) bar.current.scrollLeft = on.offsetLeft - 16; // .group-bar is position: relative
+  }, [f?.id]);
+  const sheet = html`<${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />`;
+  if (s.groups.length < 2) {
+    return html`<div class="group-head">
+      <p class="group-head-name"><span aria-hidden="true">${groupEmoji(f)}</span> ${f?.name || 'Your group'}</p>
+      <button class="btn outlined" onClick=${() => set({ inviting: true })}><${Icon} name="share" size=${20} /> Invite</button>
+    </div>`;
+  }
+  return html`<nav class="group-bar" aria-label="Your groups" ref=${bar}>
+    ${s.groups.map(({ family }) => {
+      const active = family.id === f?.id;
+      return html`<button key=${family.id} class=${`group-pill ${active ? 'active' : ''}`} aria-current=${active ? 'true' : null}
+          onClick=${() => switchGroup(family.id, { tab: s.tab })}>
+        <span aria-hidden="true">${groupEmoji(family)}</span><span>${family.name}</span>
+      </button>`;
+    })}
+    <button class="group-pill more" aria-haspopup="dialog" onClick=${() => setPicking(true)}>＋ Groups</button>
+    ${sheet}
+  </nav>`;
+}
 
 const gamesLabel = (family) => GAMES.filter((g) => (family.games || []).includes(g.id)).map((g) => g.title).join(' · ');
 
@@ -732,8 +715,9 @@ function League() {
   });
   const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
   return html`<main class="tab-page" id="main">
+    <${GroupBar} />
     <header class="page-head">
-      <p class="eyebrow">${groupEmoji(s.family)} ${s.family?.name} · ${fmt(start)} – ${fmt(addDays(start, 6))}</p>
+      <p class="eyebrow">${fmt(start)} – ${fmt(addDays(start, 6))}</p>
       <h1>League</h1>
       <p class="muted">Every game counts, up to 6 points each a day. A new week starts Monday.</p>
     </header>
@@ -741,12 +725,14 @@ function League() {
       <h2 id="week-title" class="card-title">This week</h2>
       ${!rows.length && html`<p class="muted">No games yet this week. Play one to get on the board.</p>`}
       <ol class="list">
-        ${rows.map((r) => html`<li class=${`list-row tappable ${r.person_id === s.me.id ? 'me' : ''}`} key=${r.person_id}
-            role="button" tabindex="0" onClick=${() => openPerson(r.person_id)} onKeyDown=${(e) => e.key === 'Enter' && openPerson(r.person_id)}>
-          <span class="rank" aria-label=${`Rank ${r.rank}`}>${rows.length > 1 && medal(r.rank) && r.rank < rows.length ? medal(r.rank) : r.rank}</span>
-          <${Avatar} person=${person(r.person_id)} size=${36} />
-          <span class="list-text"><strong>${nameOf(r.person_id)}</strong><small>${r.played} ${r.played === 1 ? 'game' : 'games'}</small></span>
-          <span class="list-trailing big-points">${r.points}<small>pts</small></span>
+        ${rows.map((r) => html`<li key=${r.person_id}>
+          <button class=${`list-row board-person ${r.person_id === s.me.id ? 'me' : ''}`} onClick=${() => openPersonDay(r.person_id)}>
+            <span class="rank" aria-label=${`Rank ${r.rank}`}>${rows.length > 1 && medal(r.rank) && r.rank < rows.length ? medal(r.rank) : r.rank}</span>
+            <${Avatar} person=${person(r.person_id)} size=${44} />
+            <span class="list-text"><strong>${nameOf(r.person_id)}</strong><small>${r.played} ${r.played === 1 ? 'game' : 'games'} this week</small></span>
+            <span class="list-trailing big-points">${r.points}<small>pts</small></span>
+            <span class="go" aria-hidden="true">›</span>
+          </button>
         </li>`)}
       </ol>
       <${LeagueShare} rows=${rows} />
@@ -755,12 +741,14 @@ function League() {
     <div class="per-game">
       ${perGame.map((g) => html`<section class=${`card mini-league g-${g.id}`} aria-label=${`${g.title} today`}>
         <h3><span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>${g.title}</h3>
-        ${!finishedToday(g.id) ? html`<p class="muted small">🙈 Finish today's ${g.title} to see the board.</p>`
-          : g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li class=${`list-row tappable ${e.id === s.me.id ? 'me' : ''}`}
-            role="button" tabindex="0" onClick=${() => canSee(g.id, e.id, s.today) && openTheirGame(e.id, g.id, s.today)}>
-            <${Avatar} person=${person(e.id)} size=${28} /><span class="list-text"><strong>${nameOf(e.id)}</strong></span>
-            <span class="list-trailing">+${e.points}</span></li>`)}</ul>`
-          : html`<p class="muted small">Nobody yet</p>`}
+        ${!finishedToday(g.id) ? html`<p class="muted">Finish today's ${g.title} to see the board.</p>`
+          : g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li key=${e.id}>
+            <button class=${`list-row board-person ${e.id === s.me.id ? 'me' : ''}`} onClick=${() => openTheirGame(e.id, g.id, s.today)}
+                aria-label=${`See ${e.id === s.me.id ? 'your' : `${nameOf(e.id)}'s`} ${g.title}: ${pointsWord(e.points)}`}>
+              <${Avatar} person=${person(e.id)} size=${32} /><span class="list-text"><strong>${nameOf(e.id)}</strong></span>
+              <span class="list-trailing">+${e.points}</span><span class="go" aria-hidden="true">›</span>
+            </button></li>`)}</ul>`
+          : html`<p class="muted">Nobody yet</p>`}
       </section>`)}
     </div>
   </main>`;
@@ -830,8 +818,52 @@ function TheirGameSheet() {
   </${Sheet}>`;
 }
 
+/** A full page's top bar: a labelled Back button. */
+const PageBar = ({ onBack }) => html`<header class="page-bar">
+  <button class="btn text back-btn" onClick=${onBack}><${Icon} name="back" size=${22} /> Back</button>
+</header>`;
+
+/** One person's day: each of the group's games, their actual game where I can see it. */
+function PersonDayPage() {
+  const s = useStore();
+  const id = s.personDay;
+  const isMe = id === s.me.id;
+  const p = person(id);
+  const games = groupGames().map((g) => ({ g, row: todayRow(id, g.id), open: isMe || finishedToday(g.id) }));
+  const played = games.filter((x) => x.row).length;
+  const points = games.reduce((t, x) => t + (x.row && x.open ? pointsOf(x.g.id, x.row) : 0), 0);
+  const name = isMe ? 'You' : nameOf(id);
+  // Points only from games I can see; none at all while every game they played is still covered.
+  const seen = games.some((x) => x.row && x.open) || !played;
+  return html`<div class="game page">
+    <${PageBar} onBack=${closePersonDay} />
+    <main class="page-body" id="main">
+      <header class="person-head">
+        <${Avatar} person=${p} size=${72} />
+        <h1 class="page-title">${p?.name || name}${isMe ? ' (you)' : ''}</h1>
+        <p class="person-today">Today: ${played} of ${games.length} ${games.length === 1 ? 'game' : 'games'}${seen ? ` · ${pointsWord(points)}` : ''}</p>
+      </header>
+      ${games.map(({ g, row, open }) => {
+        const Play = PLAYS[g.id];
+        return html`<section class=${`card person-game-card g-${g.id}`} key=${g.id} aria-labelledby=${`pg-${g.id}`}>
+          <h2 class="pg-title" id=${`pg-${g.id}`}>
+            <span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span><span>${g.title}</span>
+            ${row && open && html`<span class="points-pill">${pointsWord(pointsOf(g.id, row))}</span>`}
+          </h2>
+          ${!row ? html`<p class="pg-status">Not played yet</p>
+              ${isMe && s.puzzles[g.id] && html`<button class="btn filled wide" onClick=${() => openGame(g.id)}>Play ${g.title}</button>`}`
+            : !open ? html`<p class="pg-status">Played · finish yours to see how ${name === 'You' ? 'you' : name} did</p>
+              <button class="btn filled wide" onClick=${() => openGame(g.id)}>Play ${g.title}</button>`
+            : html`<${Play} row=${row} play=${playOf(row)} puzzle=${s.puzzles[g.id]} mine=${isMe} />`}
+        </section>`;
+      })}
+      <button class="btn outlined big wide" onClick=${() => openPerson(id)}>${isMe ? 'Your past games' : `You vs ${name}: past games`}</button>
+    </main>
+  </div>`;
+}
+
 /** You vs them: the last two weeks, a row per day, each game tappable to see both games. */
-function PersonSheet() {
+function VsPage() {
   const s = useStore();
   const id = s.personPage;
   if (!id) return null;
@@ -850,12 +882,13 @@ function PersonSheet() {
     if (a > b) won++; else if (b > a) lost++;
   }
   const label = (day) => (day === s.today ? 'Today' : dayDate(day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }));
-  return html`<${Sheet} open=${true} onClose=${closePerson} title=${isMe ? 'Your games' : `You vs ${nameOf(id)}`} done="Done">
-    <div class="person-page">
+  return html`<div class="game page">
+    <${PageBar} onBack=${closePerson} />
+    <main class="page-body person-page" id="main">
       <header class="person-head">
         <${Avatar} person=${person(id)} size=${56} />
-        <h2 class="sheet-title">${isMe ? 'Your games' : `You vs ${nameOf(id)}`}</h2>
-        ${!isMe && html`<p class="vs-record"><span><strong>${won}</strong> – <strong>${lost}</strong></span><small>games won, last two weeks</small></p>`}
+        <h1 class="page-title">${isMe ? 'Your past games' : `You vs ${nameOf(id)}`}</h1>
+        ${!isMe && html`<p class="vs-record"><span><strong>${won}</strong> – <strong>${lost}</strong></span><small>games won and lost, last two weeks</small></p>`}
       </header>
       ${!rows.length && html`<p class="muted">No games in the last two weeks.</p>`}
       ${rows.map((d, i) => html`<section class="vs-day" key=${d.day}>
@@ -872,19 +905,61 @@ function PersonSheet() {
                 <span class="vs-name">${g?.short || g?.title}</span>
                 ${!isMe && html`<span class=${`vs-pts ${x.mine && (!x.theirs || a > b) ? 'win' : ''}`}>${x.mine ? a : '–'}</span>`}
                 <span class=${`vs-pts ${x.theirs && (isMe || !x.mine || b > a) ? 'win' : ''}`}>${x.theirs ? b : '–'}</span>
-                <span class="go" aria-hidden="true">${open ? '›' : '🙈'}</span>
+                <span class="go" aria-hidden="true">${open ? '›' : ''}</span>
               </button>
             </li>`;
           })}
         </ul>
       </section>`)}
       ${!isMe && rows.length > 0 && html`<p class="fine-print">Left is you, right is ${nameOf(id)}. Tap a game to see both games.</p>`}
-    </div>
-  </${Sheet}>`;
+    </main>
+  </div>`;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Me
+
+/** Every game the group has on, in order: today, and the last two weeks. */
+function MyGames() {
+  const s = useStore();
+  const since = addDays(s.today, -13);
+  const games = groupGames();
+  return html`<section class="card" aria-labelledby="my-games-title">
+    <h2 id="my-games-title" class="card-title">Your games</h2>
+    <ul class="my-games">
+      ${games.map((g) => {
+        const mine = (g.id === 'word' ? s.myWords : s.daily.filter((r) => r.person_id === s.me.id && r.game === g.id)).filter((r) => r.day >= since);
+        const points = mine.reduce((t, r) => t + pointsOf(g.id, r), 0);
+        const best = Math.max(0, ...mine.map((r) => pointsOf(g.id, r)));
+        const st = gameState(g.id);
+        const today = st.status === 'done' ? `Done · ${pointsWord(st.points || 0)}` : st.status === 'midway' ? 'In progress' : 'Not played yet';
+        return html`<li class=${`my-game g-${g.id}`} key=${g.id}>
+          <span class="game-icon"><${GameIcon} game=${g} /></span>
+          <span class="my-game-text">
+            <strong>${g.title}</strong>
+            <span>Today: ${today}</span>
+            <span>${mine.length ? `Last 2 weeks: played ${mine.length} · ${pointsWord(points)} · best ${best}` : 'Last 2 weeks: not played yet'}</span>
+          </span>
+        </li>`;
+      })}
+    </ul>
+    <p class="my-games-note">Your group plays ${games.length} ${games.length === 1 ? 'game' : 'games'}.
+      ${' '}<button class="link" onClick=${openSettings}>Change which in Group settings</button>.</p>
+  </section>`;
+}
+
+/** Groups, from Me too: the same sheet as "＋ Groups" (start, join, invite, settings). */
+function MyGroups() {
+  const s = useStore();
+  const [picking, setPicking] = useState(false);
+  const n = s.groups.length;
+  return html`<section class="card" aria-labelledby="my-groups-title">
+    <h2 id="my-groups-title" class="card-title">Your groups</h2>
+    <p class="muted">${n > 1 ? `You're in ${n} groups.` : `You're in ${s.family?.name || 'one group'}.`} Invite people, start or join another group, or change settings.</p>
+    <button class="btn outlined my-groups-btn" aria-haspopup="dialog" onClick=${() => setPicking(true)}><${Icon} name="group" size=${20} /> Groups</button>
+    <${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />
+  </section>`;
+}
 
 function Me() {
   const s = useStore();
@@ -906,8 +981,9 @@ function Me() {
       <div class="stat"><strong>${week?.points || 0}</strong><span>points this week</span></div>
       <div class="stat"><strong>${week?.played || 0}</strong><span>games this week</span></div>
     </section>
-    <section class="card" aria-labelledby="word-stats-title">
-      <h2 id="word-stats-title" class="card-title">Daily Word</h2>
+    <${MyGames} />
+    ${gamesOn().includes('word') && html`<section class="card" aria-labelledby="word-stats-title">
+      <h2 id="word-stats-title" class="card-title">Daily Word: your record</h2>
       <div class="stat-row">
         <div><strong>${stats.played}</strong><span>Played</span></div>
         <div><strong>${stats.winRate}</strong><span>Win %</span></div>
@@ -919,7 +995,8 @@ function Me() {
         ${stats.dist.map((n, i) => html`<li><span>${i + 1}</span>
           <span class=${`bar ${n ? '' : 'zero'}`} style=${`--w:${Math.max(8, (n / maxDist) * 100)}%`}><span>${n}</span></span></li>`)}
       </ol>
-    </section>
+    </section>`}
+    <${MyGroups} />
     <${InstallCard} />
     <${AlertsCard} />
     <${BlockedPeople} />
@@ -984,10 +1061,13 @@ function App() {
   if (s.game === 'settings') return html`<${GroupSettings} key=${s.family.id} />`;
   const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame, ...Object.fromEntries(EXTRA_GAMES.map((x) => [x.id, x.Game])) };
   // Someone's game and a person's page open over a game's results too.
-  if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${PersonSheet} /><${TheirGameSheet} />`;
+  if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${TheirGameSheet} />`;
+  // A person's page, and You vs them over it: full pages, each with Back.
+  if (s.personPage) return html`<${VsPage} key=${s.personPage} /><${TheirGameSheet} />`;
+  if (s.personDay && person(s.personDay)) return html`<${PersonDayPage} key=${s.personDay} /><${TheirGameSheet} />`;
   const Page = { today: Today, chat: Chat, league: League, me: Me }[s.tab];
   return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
-    <${PersonSheet} /><${TheirGameSheet} /><${InviteSheet} /></div>`;
+    <${TheirGameSheet} /><${InviteSheet} /></div>`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

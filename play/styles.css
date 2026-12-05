@@ -75,7 +75,7 @@ body {
   min-height: 100dvh;
   background: var(--surface);
   color: var(--on-surface);
-  font: 400 16px/1.5 var(--font);
+  font: 400 17px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
 }
@@ -139,16 +139,16 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .card-title { font: 600 18px/1.3 var(--font-display); margin-bottom: 12px; }
 .section-title { font: 600 20px/1.3 var(--font-display); margin: 28px 4px 12px; }
-.sub-title { font: 500 14px/1.3 var(--font); color: var(--on-surface-variant); margin: 16px 0 8px; }
+.sub-title { font: 600 15px/1.3 var(--font); color: var(--on-surface-variant); margin: 16px 0 8px; }
 .list { display: flex; flex-direction: column; gap: 2px; }
 .list-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; margin: 0 -10px; border-radius: var(--radius-m); }
 .list-row.me { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.list.compact .list-row { min-height: 44px; }
+.list.compact .list-row { min-height: 48px; }
 .list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .list-text strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list-text small { color: var(--on-surface-variant); font-size: 13px; }
+.list-text small { color: var(--on-surface-variant); font-size: 15px; }
 .list-trailing { flex: none; display: flex; align-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fine-print { font-size: 13px; color: var(--on-surface-variant); margin-top: 12px; }
+.fine-print { font-size: 15px; color: var(--on-surface-variant); margin-top: 12px; }
 
 .avatar {
   --size: 40px;
@@ -235,11 +235,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* ---------- Tabs shell ---------- */
 
 .shell { min-height: 100dvh; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
-.demo-banner { text-align: center; font-size: 12px; font-weight: 500; padding: 6px; background: var(--primary-container); color: var(--on-primary-container); }
+.demo-banner { text-align: center; font-size: 14px; font-weight: 500; padding: 6px; background: var(--primary-container); color: var(--on-primary-container); }
 .tab-page { max-width: 640px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px 32px; display: flex; flex-direction: column; gap: 16px; }
 .page-head { padding: 12px 4px 4px; }
 .page-head h1 { font: 700 34px/1.15 var(--font-display); letter-spacing: -.01em; }
-.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); margin-bottom: 2px; }
+.eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); margin-bottom: 2px; }
 
 .nav-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -250,7 +250,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .nav-indicator { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background-color .25s var(--ease); }
 .nav-item:hover .nav-indicator { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
 .nav-item.active .nav-indicator { background: var(--primary-container); color: var(--on-primary-container); }
-.nav-label { font-size: 12px; font-weight: 500; letter-spacing: .03em; }
+.nav-label { font-size: 14px; font-weight: 500; letter-spacing: .03em; }
 .nav-item.active .nav-label { color: var(--on-surface); font-weight: 700; }
 .nav-item:focus-visible { outline: 0; }
 .nav-item:focus-visible .nav-indicator { outline: 3px solid var(--primary); }
@@ -330,14 +330,14 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .stat-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .stat { background: var(--primary-container); color: var(--on-primary-container); border-radius: var(--radius-l); padding: 16px 20px; display: flex; flex-direction: column; }
 .stat strong { font: 700 32px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
-.stat span { font-size: 14px; }
+.stat span { font-size: 15px; }
 .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
 .stat-row div { display: flex; flex-direction: column; }
 .stat-row strong { font: 700 26px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
-.stat-row span { font-size: 12px; color: var(--on-surface-variant); }
+.stat-row span { font-size: 14px; color: var(--on-surface-variant); }
 .distribution { display: flex; flex-direction: column; gap: 6px; }
 .distribution li { display: flex; align-items: center; gap: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
-.distribution .bar { width: var(--w); min-width: 28px; display: flex; justify-content: flex-end; padding: 2px 8px; border-radius: 6px; background: var(--hit); color: #fff; font-weight: 700; font-size: 13px; transition: width .6s var(--ease); }
+.distribution .bar { width: var(--w); min-width: 28px; display: flex; justify-content: flex-end; padding: 2px 8px; border-radius: 6px; background: var(--hit); color: #fff; font-weight: 700; font-size: 15px; transition: width .6s var(--ease); }
 .distribution .bar.zero { background: var(--surface-highest); color: var(--on-surface-variant); }
 .account .btn { margin-top: 16px; }
 .account p + p { margin-top: 6px; }
@@ -355,7 +355,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .game-bar { display: flex; align-items: center; padding: 8px 4px; gap: 4px; flex: none; }
 .game-bar-title { flex: 1; text-align: center; }
 .game-bar h1 { font: 700 20px/1.2 var(--font-display); }
-.game-bar p { font-size: 13px; color: var(--on-surface-variant); }
+.game-bar p { font-size: 15px; color: var(--on-surface-variant); }
 .hard-star { color: var(--accent); font-size: 16px; vertical-align: 2px; }
 .game-hint { text-align: center; color: var(--on-surface-variant); font-size: 15px; margin: 4px 0 12px; }
 .bottom-action { padding: 12px 16px 16px; margin-top: auto; }
@@ -406,7 +406,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .switch-row { display: flex; gap: 16px; align-items: center; cursor: pointer; }
 .switch-row > span { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .switch-row strong { display: flex; align-items: center; gap: 6px; }
-.switch-row small { color: var(--on-surface-variant); font-size: 13px; }
+.switch-row small { color: var(--on-surface-variant); font-size: 15px; }
 .switch {
   appearance: none; flex: none; width: 52px; height: 32px; border-radius: 16px; margin: 0;
   background: var(--surface-highest); box-shadow: inset 0 0 0 2px var(--outline); position: relative; transition: background-color .2s;
@@ -550,18 +550,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Groups: header chip, picker sheet, settings ---------- */
 
-.group-chip {
-  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
-  min-height: 40px; padding: 0 8px 0 12px; margin: 0 0 6px -4px; border: 0; border-radius: 20px;
-  background: var(--surface-container); color: var(--on-surface);
-  font: 600 15px/1.2 var(--font-display);
-  transition: background-color .15s;
-}
-.group-chip:hover { background: var(--surface-high); }
-.group-chip:active { background: var(--surface-highest); }
-.group-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-chip .icon { color: var(--on-surface-variant); }
-
 .group-list { display: flex; flex-direction: column; gap: 4px; }
 .group-row {
   width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 12px;
@@ -614,46 +602,16 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .progress-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .progress-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.progress-text strong { font: 600 17px/1.3 var(--font-display); }
-.progress-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--on-surface-variant); font-weight: 500; }
+.progress-text strong { font: 600 18px/1.3 var(--font-display); }
+.progress-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 15px; color: var(--on-surface-variant); font-weight: 500; }
 .progress-meta .pts { color: var(--primary); font-weight: 600; }
 .progress-meta .streak { color: #D9661F; font-weight: 600; white-space: nowrap; }
-.progress-card .countdown { flex: none; font-size: 13px; flex-direction: column; align-items: flex-end; gap: 0; }
+.progress-card .countdown { flex: none; font-size: 15px; flex-direction: column; align-items: flex-end; gap: 0; }
 .progress-card .countdown svg { display: none; }
 .progress-card .countdown span { display: flex; flex-direction: column; align-items: flex-end; }
 
-.up-next { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 20px; }
-.up-next::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--game) 14%, transparent), transparent 60%);
-}
-.up-next-head { display: flex; align-items: center; gap: 14px; }
-.game-icon.big { width: 64px; height: 64px; border-radius: 18px; }
-.up-next-eyebrow { color: var(--game); display: block; }
-.up-next h2 { font: 700 24px/1.2 var(--font-display); }
-.up-next h2 small { font: 600 14px var(--font); color: var(--on-surface-variant); margin-left: 4px; }
-.up-next .game-btn { background: var(--game); }
-@media (prefers-color-scheme: dark) { .up-next .game-btn { color: #10201A; } }
-
-.all-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px; }
-.all-done-mark { width: 60px; height: 60px; border-radius: 30px; display: grid; place-items: center; background: color-mix(in srgb, var(--hit) 18%, transparent); color: var(--hit); }
-.all-done h2 { font: 700 26px/1.2 var(--font-display); }
-.all-done-points { font: 800 44px/1 var(--font-display); color: var(--primary); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
-
 .card.flush { padding: 0; overflow: hidden; }
 .game-rows { list-style: none; margin: 0; }
-.game-row + .game-row { border-top: 1px solid var(--outline-variant); }
-.game-row > button {
-  width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px 14px;
-  border: 0; background: transparent; position: relative;
-}
-.game-row > button:hover { background: color-mix(in srgb, var(--on-surface) 4%, transparent); }
-.game-row .game-text strong { font-size: 17px; }
-.game-row .game-text > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.game-row.done .game-icon { background: color-mix(in srgb, var(--game) 16%, transparent); color: var(--game); }
-.game-row .cta { padding: 8px 16px; }
-.game-row.midway .cta { background: transparent; color: var(--game); box-shadow: inset 0 0 0 1.5px var(--game); }
-.row-points { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 700 17px var(--font-display); font-variant-numeric: tabular-nums; }
 
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .card-head .card-title { margin: 0; }
@@ -680,28 +638,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .install-card .install-steps li { background: var(--surface); }
 
 /* The group today: tap someone for their games */
-.board-entry { list-style: none; }
-.board-toggle { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 16px; }
-.board-entry.me .board-toggle { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .avatar-wrap { position: relative; display: inline-grid; flex: none; }
 .crown { position: absolute; top: -10px; right: -8px; font-size: 16px; }
-.chev { display: grid; color: var(--on-surface-variant); transition: transform .2s var(--ease); }
-.chev.up { transform: rotate(180deg); }
-.person-day { margin: 2px 4px 10px 44px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--on-surface) 5%, transparent); display: flex; flex-direction: column; gap: 8px; }
-.person-game { display: flex; align-items: center; gap: 10px; min-height: 28px; }
-.game-icon.tiny { width: 24px; height: 24px; border-radius: 7px; }
-.person-game-name { width: 66px; flex: none; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-game-detail { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; overflow: hidden; }
-.person-game-detail .guess { max-width: none; }
 .detail-line { color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-game-points { flex: none; font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
 
 /* ---------- Someone's game, and you vs them ---------- */
 .tappable { cursor: pointer; }
-.person-game.tappable { width: 100%; border: 0; background: transparent; text-align: left; padding: 2px 0; border-radius: 10px; font: inherit; color: inherit; }
-.person-game.tappable:hover { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
 .go { flex: none; color: var(--on-surface-variant); font-size: 18px; width: 14px; text-align: center; }
-.vs-link { align-self: flex-start; padding: 0; min-height: 32px; }
 .their-game { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
 .their-game-title { display: flex; align-items: center; gap: 10px; }
 .their-game-title strong { font: 700 20px/1.2 var(--font-display); }
@@ -713,7 +656,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .person-page { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
 .person-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .vs-record { font: 700 28px var(--font-display); display: flex; flex-direction: column; align-items: center; }
-.vs-record small { font: 500 13px var(--font); color: var(--on-surface-variant); }
+.vs-record small { font: 500 15px var(--font); color: var(--on-surface-variant); }
 .vs-day h3 { font: 600 15px var(--font-display); margin: 0 4px 6px; color: var(--on-surface-variant); }
 .vs-games { list-style: none; margin: 0; padding: 0; border-radius: 16px; overflow: hidden; background: var(--surface-container); }
 .vs-games li + li { border-top: 1px solid var(--outline-variant); }
@@ -724,7 +667,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .vs-pts.win { background: var(--hit); color: #fff; }
 .vs-record span { display: block; }
 .vs-day h3 { display: flex; align-items: flex-end; justify-content: space-between; }
-.vs-cols { display: flex; gap: 10px; padding-right: 12px; font-size: 12px; }
+.vs-cols { display: flex; gap: 10px; padding-right: 12px; font-size: 14px; }
 .vs-cols span { width: 32px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-cols span:last-child { width: 14px; }
 .played-who { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 15px; margin-top: 8px; }
@@ -739,8 +682,102 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .emoji-choice { width: 48px; height: 48px; border-radius: 14px; border: 0; background: var(--surface-container); font-size: 24px; display: grid; place-items: center; }
 .emoji-choice.on { box-shadow: inset 0 0 0 2.5px var(--primary); background: var(--primary-container); }
 .page-head { position: relative; }
-.invite-btn { position: absolute; top: 0; right: 0; color: var(--primary); }
 .invite-sheet { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; margin-bottom: 12px; }
 .invite-emoji { font-size: 48px; line-height: 1; }
 .invite-code { font: 800 32px/1 var(--font-display); letter-spacing: .18em; padding: 12px 18px; border-radius: 16px; background: var(--surface-container); }
 .league-share { margin-top: 14px; }
+
+/* ---------- Easy to find your way (large text, big targets, words not icons) ---------- */
+
+/* The group bar: one big button per group, the current one filled. */
+.group-bar { position: relative; display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 6px; scrollbar-width: thin; }
+.group-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; max-width: 80vw; padding: 0 20px;
+  border-radius: 26px; border: 0; background: var(--surface-container); color: var(--on-surface);
+  box-shadow: inset 0 0 0 1.5px var(--outline); font: 600 18px/1.2 var(--font-display);
+}
+.group-pill > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-pill:hover { background: var(--surface-high); }
+.group-pill.active { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+.group-pill.more { color: var(--primary); background: transparent; }
+.group-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 4px 4px 0; }
+.group-head-name { font: 700 22px/1.25 var(--font-display); min-width: 0; overflow-wrap: anywhere; }
+.page-head { padding-top: 4px; }
+
+/* Today's games: one list, a row per game, a big labelled button on each. */
+.game-rows { display: flex; flex-direction: column; gap: 10px; }
+.game-row-btn {
+  width: 100%; min-height: 76px; display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 14px; border: 0; border-radius: var(--radius-m); background: var(--surface-container);
+  box-shadow: inset 0 0 0 1px var(--outline-variant);
+}
+.game-row-btn:hover { background: var(--surface-high); }
+.game-row.next .game-row-btn { box-shadow: inset 0 0 0 3px var(--primary); }
+.game-row.done .game-icon { background: color-mix(in srgb, var(--game) 16%, transparent); color: var(--game); }
+.game-row .game-text { gap: 3px; }
+.game-row .game-text strong { font: 700 18px/1.25 var(--font-display); }
+.game-row .game-text > .game-status { color: var(--on-surface-variant); font-size: 16px; line-height: 1.35; }
+.game-row.done .game-row .game-text > .game-status { color: var(--on-surface); font-weight: 500; }
+.game-row .game-text > .next-badge { align-self: flex-start; padding: 2px 10px; border-radius: 12px; background: var(--primary); color: var(--on-primary); font: 700 14px/1.4 var(--font); }
+.game-row .game-text > .played-by { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; font-size: 15px; color: var(--on-surface-variant); }
+.played-by .avatar { box-shadow: 0 0 0 2px var(--surface-container); }
+.game-row .cta {
+  flex: none; min-height: 48px; min-width: 96px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 24px; font-size: 17px; font-weight: 700; text-align: center;
+  background: var(--primary); color: var(--on-primary);
+}
+.game-row.done .cta { background: transparent; color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); }
+.game-row.missing .cta { background: var(--surface-highest); color: var(--on-surface-variant); }
+.game-row-btn:disabled { opacity: .8; }
+
+/* The group today, and the League: whole rows to tap, with a visible "›". */
+.board-person { width: 100%; margin: 0; border: 0; background: transparent; text-align: left; min-height: 64px; }
+.board-person:hover { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+.board-person.me { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board-person .list-text strong { font-size: 18px; }
+.board-person .go { font-size: 26px; width: 18px; line-height: 1; }
+.list.compact .board-person { min-height: 48px; }
+.big-points small { font-size: 14px; }
+.still-to-play { padding: 8px 0 0; }
+.still-to-play .sub-title { margin: 4px 0 8px; font-size: 16px; color: var(--on-surface); }
+.waiting { display: flex; flex-wrap: wrap; gap: 8px; }
+.waiting li { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 22px; background: var(--surface-high); font-weight: 500; }
+
+/* Full pages over the tabs: a person's day, You vs them. */
+.page { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+.page-bar { display: flex; align-items: center; padding: 8px; flex: none; }
+.back-btn { font-size: 17px; font-weight: 600; padding: 0 16px 0 10px; }
+.page-body { padding: 4px 16px 32px; display: flex; flex-direction: column; gap: 14px; }
+.page-title { font: 700 28px/1.2 var(--font-display); overflow-wrap: anywhere; }
+.person-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding-bottom: 4px; }
+.person-today { font-size: 18px; color: var(--on-surface-variant); font-weight: 500; }
+.person-game-card { display: flex; flex-direction: column; gap: 12px; }
+.pg-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font: 700 20px/1.25 var(--font-display); }
+.pg-title .game-icon.small { width: 36px; height: 36px; border-radius: 10px; margin-right: 4px; }
+.pg-title .points-pill { margin: 0 0 0 auto; font-size: 15px; }
+.pg-status { font-size: 17px; color: var(--on-surface-variant); }
+.vs-game { min-height: 52px; font-size: 17px; }
+.game-icon.tiny { width: 28px; height: 28px; border-radius: 8px; }
+
+/* Me: every game */
+.my-games { display: flex; flex-direction: column; gap: 14px; }
+.my-game { display: flex; align-items: flex-start; gap: 14px; }
+.my-game-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 16px; color: var(--on-surface-variant); }
+.my-game-text strong { font: 700 18px/1.3 var(--font-display); color: var(--on-surface); }
+.my-games-note { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--outline-variant); }
+.my-games-note .link { font-size: inherit; min-height: 48px; padding: 0; font-weight: 600; }
+.my-groups-btn { margin-top: 12px; }
+.install-banner-text small { font-size: 14px; }
+.install-banner .btn { min-height: 48px; }
+
+/* Big text (the phone's text size turned up): buttons and numbers drop below the words instead of squeezing them. */
+.game-row-btn { flex-wrap: wrap; }
+.game-row .game-text { flex: 1 1 9em; }
+.game-row .cta { margin-left: auto; }
+.progress-card { flex-wrap: wrap; }
+.progress-text { flex: 1 1 8em; }
+.board-person { flex-wrap: wrap; }
+.board-person .list-text { flex: 1 1 6em; }
+.install-banner { flex-wrap: wrap; }
+.install-banner-text { flex: 1 1 8em; }
+.board-person .big-points { margin-left: auto; }

@@ -132,7 +132,7 @@ async function loadGroup({ me, family: { id } }) {
   local.set(GROUP_KEY, id);
   const today = dayKey();
   const [{ family, people }, puzzles] = await Promise.all([backend.family(id), backend.puzzles(today)]);
-  set({ me, family, people, puzzles, today, game: null });
+  set({ me, family, people, puzzles, today, game: null, personDay: null, personPage: null, theirGame: null });
   await refreshResults();
   if (location.search && !isDemo) history.replaceState(history.state, '', location.pathname);
   set({ phase: 'ready', error: null });
@@ -277,18 +277,32 @@ export function closeGame() {
 /** Group settings open over the tabs, like a game. */
 export const openSettings = () => openGame('settings');
 
-/** Someone's game on a day, in a sheet over whatever's open (Today's board, a person's page, the League). */
+/** Someone's game on a day, in a sheet over whatever's open (a person's page, You vs, the League). */
 export const openTheirGame = (personId, game, day = state.today) => set({ theirGame: { personId, game, day } });
 export const closeTheirGame = () => set({ theirGame: null });
-/** A person's page: you vs them, day by day, each game tappable. */
-export const openPerson = (personId) => set({ personPage: personId });
-export const closePerson = () => set({ personPage: null });
+
+/**
+ * Full-screen pages over the tabs, each its own history entry so Back (and Android's back button) closes it:
+ * a person's page (`personDay`: their games today) and You vs them (`personPage`: the last two weeks).
+ */
+function pushView(view) {
+  history.pushState(view, '');
+  set({ personDay: view.person || null, personPage: view.vs || null, theirGame: null });
+  window.scrollTo(0, 0);
+}
+export const openPersonDay = (personId) => pushView({ person: personId });
+export const openPerson = (personId) => pushView({ person: state.personDay, vs: personId });
+const closeView = (key, patch) => { if (history.state?.[key]) history.back(); else set(patch); };
+export const closePersonDay = () => closeView('person', { personDay: null, personPage: null });
+export const closePerson = () => closeView('vs', { personPage: null });
 
 export function openTab(tab) {
-  set({ tab, game: null });
+  set({ tab, game: null, personDay: null, personPage: null });
   window.scrollTo(0, 0);
 }
 
-addEventListener('popstate', (e) => set({ game: e.state?.game || null }));
-// A reload starts on the tabs, so the entry a game left behind mustn't need its own Back press.
-if (history.state?.game) history.replaceState(null, '');
+addEventListener('popstate', (e) => set({
+  game: e.state?.game || null, personDay: e.state?.person || null, personPage: e.state?.vs || null, theirGame: null,
+}));
+// A reload starts on the tabs, so the entry a game or page left behind mustn't need its own Back press.
+if (history.state?.game || history.state?.person || history.state?.vs) history.replaceState(null, '');
