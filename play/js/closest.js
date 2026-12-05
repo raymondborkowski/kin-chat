@@ -3,10 +3,11 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import {
   closestPoints, closestDetail, closestMiss, closestFormat, closestDistance, keypadAppend, keypadDisplay, cheer,
-  closestShareText, weekday,
+  closestShareText, percent, weekday,
 } from './core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily, nameOf, person } from './state.js';
-import { GameBar, Icon, Avatar, useToast, Countdown, Sheet, shareText, vibrate, useKeys } from './ui.js';
+import { GameBar, Icon, Avatar, useToast, Countdown, Sheet, vibrate, useKeys } from './ui.js';
+import { ShareButton, line, pill, alpha, COLORS } from './share-card.js';
 import { GroupToday } from './word.js';
 
 const typedKey = () => `closest.${state.today}.${state.user.id}`;
@@ -90,6 +91,54 @@ export function ClosestGame() {
   </div>`;
 }
 
+const TEAL = '#40C7CC';
+
+/** Six rings, one per point; the hit lands nearer the middle the closer the guess. Never the answer or the guess. */
+const target = (spread) => ({
+  height: 248,
+  draw(ctx, x, y, w) {
+    const size = 220, cx = x + w / 2, cy = y + 14 + size / 2;
+    for (let ring = 0; ring < 6; ring++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, (size * (6 - ring)) / 12, 0, Math.PI * 2);
+      ctx.fillStyle = ring % 2 ? alpha(TEAL, 0.16) : 'rgba(255,255,255,.07)';
+      ctx.fill();
+      ctx.strokeStyle = alpha(TEAL, 0.35);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, size / 12 - 3, 0, Math.PI * 2);
+    ctx.fillStyle = TEAL;
+    ctx.fill();
+    const r = (size / 2 - 8) * spread ** 0.75, a = -0.7, hx = cx + r * Math.cos(a), hy = cy + r * Math.sin(a);
+    const glow = ctx.createRadialGradient(hx, hy, 4, hx, hy, 19);
+    glow.addColorStop(0, alpha(COLORS.accent, 0.45));
+    glow.addColorStop(1, alpha(COLORS.accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(hx - 20, hy - 20, 40, 40);
+    ctx.beginPath();
+    ctx.arc(hx, hy, 9, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.accent;
+    ctx.fill();
+    ctx.strokeStyle = '#FFF5E8';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  },
+});
+
+/** ClosestShareCard: the category, how far off and the points. */
+function closestCard(number, q, guess, score, crowned) {
+  const miss = closestMiss(guess, q);
+  const off = Math.abs(guess - q.answer) < 0.0001 ? 'Spot on!'
+    : q.scoring === 'year' ? `${miss} ${miss === 1 ? 'year' : 'years'} off` : `${percent(miss)} off`;
+  return {
+    name: `closest-wins-${number}`, kicker: 'CLOSEST WINS', number, tint: TEAL, subtitle: q.categoryTitle, big: `+${score}`,
+    blocks: [target(Math.min(1, miss / (q.scoring === 'year' ? 35 : 0.5))), line(off, 30),
+      ...(crowned ? [pill('Closest in the family', '👑', COLORS.honey)] : [])],
+  };
+}
+
 function Reveal({ q, number, mine, toast }) {
   const myGuess = Number(mine.detail) || 0;
   const entries = leagueDaily()
@@ -114,8 +163,8 @@ function Reveal({ q, number, mine, toast }) {
       line: `${closestFormat(e.guess, q)} · ${closestDistance(e.guess, q).replace('Off by ', 'off ')}`,
       trailing: html`<strong class=${`plus ${e.points ? '' : 'zero'}`}>+${e.points}</strong>`,
     }))} />
-    <button class="btn filled wide" onClick=${() => shareText(closestShareText(number, myGuess, q, mine.score), toast)}>
-      <${Icon} name="share" size=${20} /> Share</button>
+    <${ShareButton} text=${closestShareText(number, myGuess, q, mine.score)} toast=${toast}
+      card=${() => closestCard(number, q, myGuess, mine.score, entries.length > 1 && closestMiss(myGuess, q) <= best + 1e-9)} />
     <${Countdown} label="Next question in" seconds=${false} />
   </div>`;
 }

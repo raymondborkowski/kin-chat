@@ -3,7 +3,8 @@
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { groupsScore, groupsGrid, groupsSummary, weekday } from './core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily } from './state.js';
-import { GameBar, Icon, MiniGrid, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate } from './ui.js';
+import { GameBar, Icon, MiniGrid, useToast, Countdown, Sheet, reducedMotion, vibrate } from './ui.js';
+import { ShareButton, panel, tiles, pill, COLORS } from './share-card.js';
 import { GroupToday } from './word.js';
 
 const key = () => `groups.${state.today}.${state.user.id}`;
@@ -151,11 +152,26 @@ export function GroupsGame() {
 const Banner = ({ group }) => html`<div class=${`banner t${group.tier}`} role="note">
   <strong>${group.title}</strong><span>${group.words.join(', ')}</span></div>`;
 
+const TIER_COLORS = { '🟨': COLORS.honey, '🟩': COLORS.sage, '🟧': COLORS.apricot, '🟪': COLORS.plum };
+const pointsLine = (n) => `+${n} ${n === 1 ? 'point' : 'points'}`;
+
+/** GroupsShareCard: how it went and every guess as colored tiles. No words, no group names. */
+function groupsCard(number, mine) {
+  const s = groupsSummary(mine.detail);
+  const rows = mine.detail.split('\n').filter(Boolean).map((r) => [...r].filter((c) => c !== '\uFE0F').map((c) => ({ color: TIER_COLORS[c] || COLORS.gray })));
+  return {
+    name: `four-groups-${number}`, kicker: 'FOUR GROUPS', number, tint: '#8C80F2',
+    big: s.solved ? { value: 'Solved', size: 34, label: s.mistakes === 0 ? 'no mistakes' : `${s.mistakes} mistake${s.mistakes === 1 ? '' : 's'}` }
+      : { value: `${s.found} of 4`, size: 40, label: 'groups' },
+    blocks: [panel(tiles(rows, { size: 56, height: 40 })), pill(pointsLine(mine.score), 'star', COLORS.honey)],
+  };
+}
+
 function GroupsResults({ puzzle, toast }) {
   const mine = myDaily('groups');
   const summary = groupsSummary(mine.detail);
   const today = leagueDaily().filter((r) => r.game === 'groups' && r.day === state.today).sort((a, b) => b.score - a.score);
-  const share = () => shareText(`Four Groups No. ${puzzle.number}\n${mine.detail}\nKin-Chat`, toast);
+  const share = `Four Groups No. ${puzzle.number}\n${mine.detail}\n${pointsLine(mine.score)} · Kin-Chat`;
   return html`<div class="results">
     <section class="result-head">
       <h2>${summary.solved ? (summary.mistakes === 0 ? 'Perfect!' : 'Solved!') : 'Next time!'}</h2>
@@ -168,7 +184,7 @@ function GroupsResults({ puzzle, toast }) {
     <section class="card share-card">
       <h2 class="card-title">Your game</h2>
       <${MiniGrid} grid=${mine.detail} kind="groups" size=${24} />
-      <button class="btn filled wide" onClick=${share}><${Icon} name="share" size=${20} /> Share</button>
+      <${ShareButton} text=${share} card=${() => groupsCard(puzzle.number, mine)} toast=${toast} />
     </section>
     <${Countdown} label="Next puzzle in" />
     <${GroupToday} title="The group today" game="groups" rows=${today.map((r) => ({

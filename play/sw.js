@@ -1,6 +1,6 @@
 // Caches the app shell so Kin-Chat opens instantly and offline. Puzzles and results always come
 // from the network (Supabase), never from here. Bump VERSION whenever a shell file changes.
-const VERSION = 'kin-play-9';
+const VERSION = 'kin-play-10';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/core.js', 'js/state.js', 'js/ui.js', 'js/config.js', 'js/backend.js', 'js/demo.js',
@@ -11,7 +11,8 @@ const SHELL = [
   'js/games/twelve.js', 'js/games/rare.js', 'js/games/hotcold.js', 'js/games/zoom.js',
   'css/trio.css', 'css/order.css', 'css/emoji.css', 'css/truths.css', 'css/words.css', 'css/ladder.css',
   'css/scramble.css', 'css/twelve.css', 'css/explore.css', 'css/rare.css', 'css/hotcold.css', 'css/zoom.css',
-  'data/ladder.json', 'data/hotcold.json',
+  'data/ladder.json', 'data/hotcold.json', 'data/countries-110m.json',
+  'js/share-card.js', 'js/league-share.js', 'js/games/worldmap.js',
   'js/plays/registry.js', 'js/plays/word.js', 'js/plays/groups.js', 'js/plays/closest.js', 'js/plays/order.js', 'js/plays/emoji.js',
   'js/plays/ladder.js', 'js/plays/truths.js', 'js/plays/scramble.js', 'js/plays/rare.js', 'js/plays/twelve.js', 'js/plays/hotcold.js', 'js/plays/zoom.js',
   'js/plays/playsA.js', 'js/plays/playsB.js', 'css/plays-a.css', 'css/plays-b.css', 'css/plays-c.css',

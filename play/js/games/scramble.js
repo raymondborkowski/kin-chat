@@ -5,7 +5,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame } from '../state.js';
-import { GameBar, Icon, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate, useKeys } from '../ui.js';
+import { GameBar, Icon, useToast, Countdown, Sheet, reducedMotion, vibrate, useKeys } from '../ui.js';
+import { ShareButton, panel, tiles, pill, COLORS } from '../share-card.js';
 import { loadCss, points, GroupTodayCard, Confirm, TypeBar, forwardKey } from './wordsShared.js';
 
 loadCss('scramble');
@@ -41,6 +42,17 @@ export function summary(row) {
   const hints = marks.filter((c) => c === HINTED).length;
   const words = solved === 5 ? 'All five words' : `${solved} of 5 words`;
   return { solved, hints, line: hints === 0 ? words : `${words}, ${hints} hint${hints === 1 ? '' : 's'}` };
+}
+
+/** ScrambleShareCard: one tile a word, solved, solved with a hint or missed. Never the words. */
+function scrambleCard(number, row) {
+  const s = summary(row);
+  const cells = marksOf(row.detail).map((m) => (m === SOLVED ? { color: COLORS.sage } : m === HINTED
+    ? { color: COLORS.honey, icon: '💡', iconSize: 20 } : { color: '#48484A' }));
+  return {
+    name: `scramble-${number}`, kicker: 'SCRAMBLE', number, tint: '#6699FF', big: { value: `${s.solved}/5`, size: 40, label: 'words' },
+    blocks: [panel(tiles([cells], { size: 50, gap: 8 })), pill(points(row.score), 'star', COLORS.honey)],
+  };
 }
 
 function progress(puzzle) {
@@ -292,7 +304,7 @@ function ScrambleResults({ puzzle, toast }) {
     </section>
     <section class="card share-card">
       <${Marks} detail=${mine.detail} size=${36} />
-      <button class="btn filled wide" onClick=${() => shareText(share, toast)}><${Icon} name="share" size=${20} /> Share</button>
+      <${ShareButton} text=${share} card=${() => scrambleCard(puzzle.number, mine)} toast=${toast} />
     </section>
     <${Countdown} label="Next scramble in" />
     <${GroupTodayCard} game=${ID} line=${(r) => summary(r).line} trailing=${(r) => html`<${Marks} detail=${r.detail} size=${9} />`} />

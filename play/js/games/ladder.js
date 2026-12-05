@@ -4,7 +4,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame } from '../state.js';
-import { GameBar, Icon, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate, useKeys } from '../ui.js';
+import { GameBar, useToast, Countdown, Sheet, reducedMotion, vibrate, useKeys } from '../ui.js';
+import { ShareButton, panel, pill, tile, COLORS } from '../share-card.js';
 import { loadCss, points, GroupTodayCard, Confirm, TypeBar, forwardKey } from './wordsShared.js';
 
 loadCss('ladder');
@@ -60,6 +61,36 @@ export function summary(row) {
 const shareTextFor = (number, row) => {
   const s = summary(row);
   return `Word Ladder No. ${number} 🪜\n${s.squares}\n${s.line} · par ${s.par} · ${points(row.score)} · Kin-Chat`;
+};
+
+/** Rungs from the bottom up, one per step: green up to par, honey past it, gray if they gave up. */
+const rungs = (s) => {
+  const count = Math.min(Math.max(s.steps, 1), 9);
+  return {
+    height: count * 26 + 12,
+    draw(ctx, x, y, w) {
+      const cx = x + w / 2, h = count * 26 + 12;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.roundRect?.(cx + side * 81 - 4, y, 8, h, 4);
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.fill();
+      }
+      for (let i = 0; i < count; i++) {
+        const color = !s.solved ? 'rgba(255,255,255,.3)' : i < s.par ? COLORS.sage : COLORS.honey;
+        tile(ctx, cx - 75, y + h - 10 - 18 - i * 26, 150, 18, 6, color, { glow: s.solved });
+      }
+    },
+  };
+};
+
+/** LadderShareCard: par, the points and the climb as rungs. Never the words. */
+const ladderCard = (number, row) => {
+  const s = summary(row);
+  return {
+    name: `word-ladder-${number}`, kicker: 'WORD LADDER', number, tint: '#5CCC80', subtitle: `Par ${s.par}`, big: `+${row.score}`,
+    blocks: [panel(rungs(s)), pill(s.line, s.solved ? '🏁' : '🏳️', COLORS.sage)],
+  };
 };
 
 function progress(puzzle) {
@@ -265,7 +296,7 @@ function LadderResults({ puzzle, steps, toast }) {
     <section class="card share-card">
       <p class="ladder-squares" aria-hidden="true">${s.squares}</p>
       <p class="muted">${s.line} · par ${s.par}</p>
-      <button class="btn filled wide" onClick=${() => shareText(shareTextFor(puzzle.number, mine), toast)}><${Icon} name="share" size=${20} /> Share</button>
+      <${ShareButton} text=${shareTextFor(puzzle.number, mine)} card=${() => ladderCard(puzzle.number, mine)} toast=${toast} />
     </section>
     <${Countdown} label="Next ladder in" />
     <${GroupTodayCard} game=${ID} line=${(r) => summary(r).line} />

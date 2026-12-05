@@ -4,7 +4,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame, nameOf, person } from '../state.js';
-import { GameBar, Avatar, useToast, Countdown, Sheet, shareText, vibrate } from '../ui.js';
+import { GameBar, Avatar, useToast, Countdown, Sheet, vibrate } from '../ui.js';
+import { ShareButton, panel, alpha } from '../share-card.js';
 import { loadCss, rareKeys, plural, pointsText, wait, todayRows, useKeyboardSafe, Headline, Fact, theirGame } from './explore.js';
 
 loadCss('rare');
@@ -71,6 +72,39 @@ function shareTextFor(number, tiers, points) {
   const gems = tiers.length ? tiers.map((t) => TIERS[t].emoji).join('') : 'No gems';
   return `Rare Find No. ${number}\n${gems}\n${pointsText(points)} · Kin-Chat`;
 }
+
+// RareTier.color, stone to amethyst, for the share card.
+const GEM_COLORS = { 1: '#CCC7BD', 2: '#78D19E', 3: '#73A8FA', 4: '#CC94FC' };
+
+/** A gem per try: its tier's color and name, or an empty slot. Never the answers. */
+const gemSlots = (tiers, tries) => ({
+  height: 70,
+  draw(ctx, x, y, w) {
+    const each = w / tries;
+    for (let slot = 0; slot < tries; slot++) {
+      const tier = tiers[slot], cx = x + each * slot + each / 2, color = tier ? GEM_COLORS[tier] : 'rgba(255,255,255,.12)';
+      ctx.save();
+      if (tier) { ctx.shadowColor = alpha(color, 0.6); ctx.shadowBlur = 30; ctx.shadowOffsetY = 9; }
+      ctx.beginPath();
+      ctx.moveTo(cx, y); ctx.lineTo(cx + 18, y + 22); ctx.lineTo(cx, y + 44); ctx.lineTo(cx - 18, y + 22); ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.font = '700 13px ui-rounded, "SF Pro Rounded", "Google Sans", Roboto, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(255,245,232,${tier ? 0.85 : 0.4})`;
+      ctx.fillText(tier ? TIERS[tier].name : '–', cx, y + 66);
+      ctx.restore();
+    }
+  },
+});
+
+/** RareShareCard: the points and a gem for each find. */
+const rareCard = (number, tiers, points, tries) => ({
+  name: `rare-find-${number}`, kicker: 'RARE FIND', number, tint: GEM_COLORS[4], glow: GEM_COLORS[3], big: `+${points}`,
+  blocks: [panel(gemSlots(tiers, tries), 18)],
+});
 
 /** One gem: its color, the answer, its tier and points. The tier is spelled out, never color alone. */
 export const GemRow = ({ answer, fresh }) => html`<div class=${`gem-row tier-${answer.tier} ${fresh ? 'fresh' : ''}`} role="listitem"
@@ -223,7 +257,7 @@ function RareResults({ puzzle, toast }) {
   // How many people found each answer, so a find only one person made can be called out.
   const counts = {};
   for (const r of today) for (const i of new Set(answersOf(r))) counts[i] = (counts[i] || 0) + 1;
-  const share = () => shareText(shareTextFor(puzzle.number, gems.map((i) => puzzle.answers[i].tier), mine.score), toast);
+  const tiers = gems.map((i) => puzzle.answers[i].tier);
   return html`<div class="results explore-results">
     <${Headline} kicker=${puzzle.prompt} title=${best ? TITLES[best] : 'No gems today'} score=${mine.score} />
     ${gems.length
@@ -244,7 +278,7 @@ function RareResults({ puzzle, toast }) {
           return html`<span class=${`share-gem ${t ? `tier-${t}` : 'none'}`}><${GemIcon} tier=${t || 4} size=${30} /><small>${t ? TIERS[t].name : '–'}</small></span>`;
         })}
       </div>
-      <button class="btn filled wide" onClick=${share}>Share</button>
+      <${ShareButton} text=${shareTextFor(puzzle.number, tiers, mine.score)} card=${() => rareCard(puzzle.number, tiers, mine.score, puzzle.tries || TRIES)} toast=${toast} />
     </section>
     <${Countdown} label="Next category in" seconds=${false} />
     <section class="card group-today" aria-labelledby="rare-group-title">

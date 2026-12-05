@@ -5,7 +5,8 @@
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, local, leagueDaily, nameOf, person } from '../state.js';
-import { GameBar, Icon, Avatar, Countdown, Sheet, shareText } from '../ui.js';
+import { GameBar, Avatar, Countdown, Sheet } from '../ui.js';
+import { ShareButton, panel, tiles, pill, COLORS } from '../share-card.js';
 import { theirGameRow, TheirChevron } from './wordsShared.js';
 
 export const RIGHT = '🟩';
@@ -63,12 +64,26 @@ export const Headline = ({ title, subtitle, score }) => html`<section class="res
 /** What a shared result says: the game, its number, the marks, the points. Never the answer. */
 export const shareLine = (title, number, row) => `${title} No. ${number}\n${row.detail}\n+${points(row.score)} · Kin-Chat`;
 
+// The iPhone's tints for these games (DailyGame.tint, as SwiftUI draws them on a dark card).
+const TINTS = { 'In Order': '#FF9F0A', 'Emoji Riddle': '#FF375F', 'Two Truths': '#63E6E2' };
+
+/** TrioShareCard: the marks as big tiles, how it went and the points. */
+const trioCard = (title, number, row, line) => {
+  const tint = TINTS[title] || COLORS.accent;
+  const cells = marksOf(row.detail).map((m) => (m === RIGHT || m === WRONG
+    ? { color: m === RIGHT ? COLORS.right : COLORS.wrong, icon: m === RIGHT ? 'check' : 'x', iconSize: 20 }
+    : { color: 'rgba(255,255,255,.12)', glow: false, icon: m, iconSize: 24 }));
+  return {
+    name: `${title.toLowerCase().replace(/\W+/g, '-')}-${number}`, kicker: title.toUpperCase(), number, tint, big: `+${row.score}`,
+    blocks: [panel(tiles([cells], { size: 46, gap: 8 })), pill(line, 'star', tint)],
+  };
+};
+
 export const ShareCard = ({ title, number, row, line, toast }) => html`<section class="card trio-share" aria-label="Your game">
   <h2 class="card-title">Your game</h2>
   <${TrioMarks} detail=${row.detail} size=${30} />
   <p class="muted">${line}</p>
-  <button class="btn filled wide" onClick=${() => shareText(shareLine(title, number, row), toast)}>
-    <${Icon} name="share" size=${20} /> Share</button>
+  <${ShareButton} text=${shareLine(title, number, row)} card=${() => trioCard(title, number, row, line)} toast=${toast} />
 </section>`;
 
 export const NextPuzzle = () => html`<${Countdown} label="Next puzzle in" seconds=${false} />`;

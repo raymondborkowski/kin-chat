@@ -5,7 +5,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily, nameOf, person, playOf } from '../state.js';
-import { GameBar, Icon, useToast, Countdown, Sheet, shareText, vibrate, useKeys, Avatar } from '../ui.js';
+import { GameBar, useToast, Countdown, Sheet, vibrate, useKeys, Avatar } from '../ui.js';
+import { ShareButton, panel, tiles, pill } from '../share-card.js';
 import { loadCss, points } from './wordsShared.js';
 import { theirGame } from './explore.js';
 
@@ -161,6 +162,20 @@ function TwelveGame() {
   </div>`;
 }
 
+const CYAN = '#4DCCEB';
+
+/** TwelveShareCard: right and wrong by difficulty, four a row. Never the questions. */
+function twelveCard(number, marks, score) {
+  const rows = ['Easy', 'Medium', 'Hard'].map((label, r) => ({
+    label,
+    cells: [0, 1, 2, 3].map((c) => { const m = marks[r * 4 + c]; return { color: m ? '#4DBD73' : '#F06B66', icon: m ? 'check' : 'x', iconSize: 15, iconColor: 'rgba(41,31,26,.75)' }; }),
+  }));
+  return {
+    name: `twelve-${number}`, kicker: 'TWELVE', number, tint: CYAN, big: { value: `${marks.filter(Boolean).length}/12`, size: 40, label: 'right' },
+    blocks: [panel(tiles(rows, { size: 48, height: 38, radius: 10, gap: 8, label: 52 })), pill(points(score), 'star', CYAN)],
+  };
+}
+
 function TwelveResults({ puzzle, picks: here, toast }) {
   const mine = myDaily(ID);
   // Mine from this device, else from the result (finished on another one).
@@ -184,7 +199,7 @@ function TwelveResults({ puzzle, picks: here, toast }) {
           ${[0, 1, 2, 3].map((c) => { const m = marks[row * 4 + c]; return html`<span class=${`twelve-share-sq ${m ? 'right' : 'wrong'}`}>${m ? '✓' : '✕'}</span>`; })}
         </div>`)}
       </div>
-      <button class="btn filled wide" onClick=${() => shareText(share, toast)}><${Icon} name="share" size=${20} /> Share</button>
+      <${ShareButton} text=${share} card=${() => twelveCard(puzzle.number, marks, mine.score)} toast=${toast} />
     </section>
     <${Countdown} label="Next twelve in" seconds=${false} />
     <${GroupToday} />

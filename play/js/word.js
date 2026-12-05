@@ -2,7 +2,8 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { marks, hardModeProblem, wordGrid, wordPoints, wordScore, wordShareText, wordStats, weekday, ordinal } from './core.js';
 import { state, useStore, local, myWord, recordWord, closeGame, leagueWord, nameOf, person, openTheirGame } from './state.js';
-import { GameBar, Icon, Avatar, MiniGrid, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate, useKeys } from './ui.js';
+import { GameBar, Icon, Avatar, MiniGrid, useToast, Countdown, Sheet, reducedMotion, vibrate, useKeys } from './ui.js';
+import { ShareButton, panel, tiles, pill, row, COLORS } from './share-card.js';
 
 let validWords;
 const wordsReady = fetch(new URL('../data/words.json', import.meta.url)).then((r) => r.json()).then((list) => { validWords = new Set(list); });
@@ -159,6 +160,23 @@ function PlayedToday() {
     ${done.length} played today</p>`;
 }
 
+const WORD_COLORS = { '🟩': COLORS.hit, '🟨': COLORS.near };
+
+/** WordShareCard: the score, the colored tiles (never the letters), and the streak or hard mode. */
+function wordCard(number, result, { hard, streak }) {
+  const rows = result.grid.split('\n').filter(Boolean).map((r) => [...r].filter((c) => c !== '\uFE0F').map((c) => ({ color: WORD_COLORS[c] || COLORS.miss })));
+  const pills = [
+    ...(streak > 1 ? [pill(`${streak}-day streak`, '🔥', COLORS.accent)] : []),
+    ...(hard ? [pill('Hard mode', 'star', COLORS.near)] : []),
+  ];
+  if (!pills.length) pills.push(pill(result.solved ? 'Solved' : 'Not this time', result.solved ? 'check' : '🌙', COLORS.hit));
+  return {
+    name: `daily-word-${number}`, kicker: 'DAILY WORD', number, tint: COLORS.accent, glow: COLORS.hit,
+    big: `${result.solved ? result.guesses : 'X'}/6`,
+    blocks: [panel(tiles(rows, { size: 44, radius: 9 })), pills.length > 1 ? row(pills) : pills[0]],
+  };
+}
+
 function WordResults({ answer, number, toast }) {
   const mine = myWord();
   const today = leagueWord().filter((r) => r.day === state.today)
@@ -173,7 +191,7 @@ function WordResults({ answer, number, toast }) {
     standing = ahead === 0 && !tied ? 'Leading your group so far' : `${tied ? 'Tied for ' : ''}${ordinal(ahead + 1)} in your group so far`;
   }
   const streak = wordStats(state.myWords, state.today).current;
-  const share = () => shareText(wordShareText(number, mine, { hard: local.get(hardKey(), false), streak }), toast);
+  const extras = { hard: local.get(hardKey(), false), streak };
   return html`<div class="results">
     <section class="result-head">
       <h2>${mine.solved ? `Solved in ${mine.guesses}` : 'So close'}</h2>
@@ -184,7 +202,7 @@ function WordResults({ answer, number, toast }) {
     <section class="card share-card">
       <${MiniGrid} grid=${mine.grid} size=${22} />
       ${streak > 1 && html`<p class="streak"><${Icon} name="flame" size=${18} /> ${streak}-day streak</p>`}
-      <button class="btn filled wide" onClick=${share}><${Icon} name="share" size=${20} /> Share</button>
+      <${ShareButton} text=${wordShareText(number, mine, extras)} card=${() => wordCard(number, mine, extras)} toast=${toast} />
     </section>
     <${Countdown} label="Next word in" />
     <${GroupToday} title="Your group today" game="word" rows=${today.map((r) => ({

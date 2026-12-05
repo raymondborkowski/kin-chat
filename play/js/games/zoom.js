@@ -5,7 +5,8 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame } from '../state.js';
-import { GameBar, useToast, Countdown, Sheet, shareText, vibrate } from '../ui.js';
+import { GameBar, useToast, Countdown, Sheet, vibrate } from '../ui.js';
+import { ShareButton, panel, line, symbol, alpha } from '../share-card.js';
 import { loadCss, normalize, editDistance, slack, marksOf, plural, wait, useKeyboardSafe, Headline, GroupFinished, Fact } from './explore.js';
 
 loadCss('zoom');
@@ -238,11 +239,39 @@ function Play({ puzzle, image, header }) {
   </div>`;
 }
 
+const TINT = '#CC9461';
+
+/** One lens a zoom step: green with a check where they got it, outlined up to there, faint after. */
+const lenses = (sum, n) => ({
+  height: 40,
+  draw(ctx, x, y, w) {
+    const gap = 10, left = x + (w - n * 40 - (n - 1) * gap) / 2;
+    for (let i = 0; i < n; i++) {
+      const hit = sum.solved && i === sum.step, seen = i <= sum.step, cx = left + i * 50 + 20, cy = y + 20;
+      ctx.beginPath();
+      ctx.arc(cx, cy, hit ? 20 : 19.25, 0, Math.PI * 2);
+      ctx.fillStyle = hit ? 'rgb(51,179,112)' : `rgba(255,255,255,${seen ? 0.16 : 0.06})`;
+      ctx.fill();
+      if (!hit) { ctx.strokeStyle = alpha(TINT, seen ? 0.7 : 0.25); ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.save();
+      ctx.globalAlpha = seen ? 1 : 0.35;
+      symbol(ctx, hit ? 'check' : 'lens', cx, cy, hit ? 18 : 17 - i, '#FFF5E8');
+      ctx.restore();
+    }
+  },
+});
+
+/** ZoomShareCard: the points and how far out it took. Never the photo or the answer. */
+const zoomCard = (number, row, sum, n) => ({
+  name: `zoom-out-${number}`, kicker: 'ZOOM OUT', number, tint: TINT, big: `+${row.score}`,
+  blocks: [panel(lenses(sum, n)), line(sum.line, 22)],
+});
+
 function Results({ puzzle, image, toast }) {
   const mine = myDaily('zoom');
   const sum = summaryOf(mine, lastStep(puzzle));
   const n = scalesOf(puzzle).length;
-  const share = () => shareText(`Zoom Out No. ${puzzle.number}\n${mine.detail}\n${sum.line} · +${mine.score} · Kin-Chat`, toast);
+  const share = `Zoom Out No. ${puzzle.number}\n${mine.detail}\n${sum.line} · +${mine.score} · Kin-Chat`;
   return html`<div class="results explore-results">
     <${Headline} title=${sum.solved ? (sum.step === 0 ? 'Eagle eye!' : 'Got it!') : 'Next time!'}
       subtitle=${sum.solved ? `${sum.line}.` : `It was: ${puzzle.answer}.`} score=${mine.score} />
@@ -262,7 +291,7 @@ function Results({ puzzle, image, toast }) {
         })}
       </div>
       <p class="zoom-share-line">${sum.line}</p>
-      <button class="btn filled wide" onClick=${share}>Share</button>
+      <${ShareButton} text=${share} card=${() => zoomCard(puzzle.number, mine, sum, n)} toast=${toast} />
     </section>
     <${Countdown} label="Next puzzle in" />
     <${GroupFinished} game="zoom" line=${(r) => summaryOf(r, lastStep(puzzle)).line} />

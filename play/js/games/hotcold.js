@@ -4,10 +4,12 @@
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, set, useStore, local, myDaily, recordDaily, closeGame } from '../state.js';
-import { GameBar, useToast, Countdown, Sheet, shareText, vibrate, reducedMotion } from '../ui.js';
+import { GameBar, useToast, Countdown, Sheet, vibrate, reducedMotion } from '../ui.js';
+import { ShareButton, panel, tiles, pill, line, COLORS } from '../share-card.js';
 import {
   loadCss, normalize, editDistance, slack, marksOf, plural, pointsText, wait, useKeyboardSafe, Headline, GroupFinished, Fact,
 } from './explore.js';
+import { project, loadWorld, loadedWorld } from './worldmap.js';
 
 loadCss('hotcold');
 
@@ -148,14 +150,33 @@ const progressOf = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// The map: every country as a faint dot, guesses as pins colored by warmth. The view fits every pin.
+// The map: the world's countries (js/games/worldmap.js), every guess filled with its warmth and the found
+// country in green. Countries too small for the 1:110m shapes are dots. The view glides to fit every guess.
+
+/** The atlas's names for countries the game spells differently. N. Cyprus and Somaliland are drawn as part
+    of Cyprus and Somalia; other land with no country in the game (Greenland, W. Sahara, …) stays plain. */
+const ATLAS_NAMES = {
+  'United States of America': 'United States', 'Dem. Rep. Congo': 'DR Congo', Congo: 'Republic of the Congo',
+  'Central African Rep.': 'Central African Republic', "Côte d'Ivoire": 'Ivory Coast', 'Eq. Guinea': 'Equatorial Guinea',
+  eSwatini: 'Eswatini', 'S. Sudan': 'South Sudan', 'Dominican Rep.': 'Dominican Republic', 'Solomon Is.': 'Solomon Islands',
+  'Bosnia and Herz.': 'Bosnia and Herzegovina', Macedonia: 'North Macedonia', 'N. Cyprus': 'Cyprus', Somaliland: 'Somalia',
+};
+const gameName = (name) => { const n = ATLAS_NAMES[name] || name; return atlas?.named[n] ? n : null; };
+const worldReady = () => atlasReady.then(() => loadWorld(gameName));
+
+/** The whole world, Alaska to Tierra del Fuego, before the first guess. */
+const WORLD = (() => {
+  const [, top] = project(0, 80), [, bottom] = project(0, -56), [right] = project(180, 0);
+  return { x: 0, y: (top + bottom) / 2, w: right * 2, h: bottom - top };
+})();
 
 /** HotColdMap.region: the box around every pin, padded; the whole world before the first guess. */
 function regionFor(pins) {
-  if (!pins.length) return { lat: 20, lon: 10, dLat: 130, dLon: 300 };
-  const lats = pins.map((p) => p.lat), lons = pins.map((p) => p.lon);
-  const [la0, la1, lo0, lo1] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
-  return { lat: (la0 + la1) / 2, lon: (lo0 + lo1) / 2, dLat: Math.min(150, Math.max(30, (la1 - la0) * 1.5)), dLon: Math.min(340, Math.max(30, (lo1 - lo0) * 1.5)) };
+  if (!pins.length) return WORLD;
+  const points = pins.map((p) => project(p.lon, p.lat));
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: Math.min(WORLD.w, Math.max(50, (x1 - x0) * 1.5)), h: Math.min(260, Math.max(50, (y1 - y0) * 1.5)) };
 }
 
 function useGlide(target) {
@@ -179,6 +200,23 @@ function useGlide(target) {
   return region;
 }
 
+function useWorld() {
+  const [world, setWorld] = useState(loadedWorld);
+  useEffect(() => { if (!world) worldReady().then(setWorld, (e) => console.warn('Hot & Cold map', e)); }, []);
+  return world;
+}
+
+/** Every country's shape as one block of markup, built once: Preact compares one string, not 180 paths. */
+let landHtml = '';
+const landOf = (world) => (landHtml ||= [...world.land, ...world.shapes.values()].map((d) => `<path d="${d}"/>`).join(''));
+
+const spokenMap = (pins) => {
+  if (!pins.length) return 'World map. Your guesses will appear here.';
+  const found = pins.find((p) => p.warmth === FOUND);
+  const guessed = pins.filter((p) => p !== found).map((p) => `${p.id}, ${WARMTH[p.warmth].label}`);
+  return `World map${guessed.length ? ` with ${plural(guessed.length, 'guess', 'guesses')}: ${guessed.join('; ')}` : ''}.${found ? ` ${found.id} is today's country.` : ''}`;
+};
+
 export function HotColdMap({ pins, height = 250 }) {
   const box = useRef();
   const [width, setWidth] = useState(340);
@@ -187,28 +225,33 @@ export function HotColdMap({ pins, height = 250 }) {
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
+  const world = useWorld();
   const r = useGlide(regionFor(pins));
   // Fill the frame: widen whichever side is short for its shape.
   const aspect = width / height;
-  let w = r.dLon, h = r.dLat;
+  let w = r.w, h = r.h;
   if (w / h < aspect) w = h * aspect; else h = w / aspect;
-  const px = w / width; // degrees per pixel, so dots and pins keep their size at any zoom
-  const view = `${r.lon - w / 2} ${-r.lat - h / 2} ${w} ${h}`;
-  const lines = [];
-  for (let lon = -180; lon <= 180; lon += 30) lines.push(html`<line x1=${lon} y1="-90" x2=${lon} y2="90" />`);
-  for (let lat = -60; lat <= 60; lat += 30) lines.push(html`<line x1="-180" y1=${-lat} x2="180" y2=${-lat} />`);
-  return html`<div class="hc-map" ref=${box} style=${`height:${height}px`} role="img"
-      aria-label=${pins.length ? `Map of ${plural(pins.length, 'pin')}. The list has each guess.` : 'World map. Your guesses will appear here.'}>
-    <svg viewBox=${view} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect class="sea" x="-200" y="-100" width="400" height="200" />
-      <g class="graticule" stroke-width=${px}>${lines}</g>
-      <g class="land">${(atlas?.countries || []).map((c) => html`<circle cx=${c.lon} cy=${-c.lat} r=${2.6 * px} />`)}</g>
-      ${pins.map((p) => html`<g class=${`pin ${p.emphasized ? 'latest' : ''}`} key=${p.id} transform=${`translate(${p.lon} ${-p.lat}) scale(${px})`}
-          style=${`--c:${WARMTH[p.warmth].color}`}>
-        ${p.emphasized && html`<circle class="ring" r="18" />`}
-        <circle class="dot" r=${p.emphasized ? 11 : 7} />
-        ${p.warmth === FOUND && html`<path class="star" d="M0-6 1.8-1.9 6.2-1.9 2.6.9 4 5.2 0 2.6-4 5.2-2.6.9-6.2-1.9-1.8-1.9z" />`}
-      </g>`)}
+  const px = w / width; // map units per pixel, so dots and pins keep their size at any zoom
+  const shaped = (p) => world?.shapes.has(p.id);
+  return html`<div class="hc-map" ref=${box} style=${`height:${height}px`} role="img" aria-label=${spokenMap(pins)}>
+    <svg viewBox=${`${r.x - w / 2} ${r.y - h / 2} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      ${world && html`<path class="sea" d=${world.outline} />
+        <path class="graticule" d=${world.lines} />
+        <g class="land" dangerouslySetInnerHTML=${{ __html: landOf(world) }} />`}
+      <g class="small">${world && (atlas?.countries || []).filter((c) => !world.shapes.has(c.name))
+        .map((c) => { const [x, y] = project(c.lon, c.lat); return html`<circle cx=${x} cy=${y} r=${2.2 * px} />`; })}</g>
+      <g class="guessed">${world && pins.filter(shaped).map((p) => html`<path key=${p.id} class=${p.warmth === FOUND ? 'found' : ''}
+          d=${world.shapes.get(p.id)} style=${`--c:${WARMTH[p.warmth].color}`} />`)}</g>
+      ${pins.map((p) => {
+        const [x, y] = project(p.lon, p.lat);
+        const dot = !shaped(p) || p.warmth === FOUND;
+        return html`<g class=${`pin ${p.emphasized ? 'latest' : ''}`} key=${p.id} transform=${`translate(${x} ${y}) scale(${px})`}
+            style=${`--c:${WARMTH[p.warmth].color}`}>
+          ${p.emphasized && html`<circle class="ring" r="18" />`}
+          ${dot && html`<circle class="dot" r=${p.warmth === FOUND ? 10 : p.emphasized ? 9 : 6} />`}
+          ${p.warmth === FOUND && html`<path class="star" d="M0-6 1.8-1.9 6.2-1.9 2.6.9 4 5.2 0 2.6-4 5.2-2.6.9-6.2-1.9-1.8-1.9z" />`}
+        </g>`;
+      })}
     </svg>
   </div>`;
 }
@@ -417,11 +460,29 @@ function Play({ puzzle }) {
   </div>`;
 }
 
+/** HotColdShareCard: how many guesses, and each one as a warmth dot, seven a row. Never a country. */
+function hotColdCard(number, row) {
+  const sum = summaryOf(row);
+  const dots = sum.marks.map((m) => WARMTH.findIndex((w) => w.emoji === m)).filter((w) => w >= 0)
+    .map((w) => ({ color: WARMTH[w].color, icon: w === FOUND ? 'star' : null, iconSize: 16 }));
+  const rows = [];
+  for (let i = 0; i < Math.min(dots.length, 28); i += 7) rows.push(dots.slice(i, i + 7));
+  return {
+    name: `hot-and-cold-${number}`, kicker: 'HOT & COLD', number, tint: '#F26B40',
+    big: sum.found ? { value: String(sum.guesses), size: 44, label: sum.guesses === 1 ? 'guess' : 'guesses' } : { value: '—', size: 44, label: 'gave up' },
+    blocks: [
+      ...(rows.length ? [panel(tiles(rows, { size: 32, gap: 8, shape: 'circle' }))] : []),
+      ...(dots.length > 28 ? [line(`+${dots.length - 28} more`, 13)] : []),
+      pill(`+${row.score} ${row.score === 1 ? 'point' : 'points'}`, 'star', COLORS.honey),
+    ],
+  };
+}
+
 function Results({ puzzle, guesses, toast }) {
   const mine = myDaily('hotcold');
   const sum = summaryOf(mine);
   const target = puzzle.target;
-  const share = () => shareText(`Hot & Cold No. ${puzzle.number}\n${mine.detail}\n${sum.line} · +${mine.score} · Kin-Chat`, toast);
+  const share = `Hot & Cold No. ${puzzle.number}\n${mine.detail}\n${sum.line} · +${mine.score} · Kin-Chat`;
   return html`<div class="results explore-results">
     <${Headline} title=${sum.found ? (sum.guesses <= 3 ? 'Bullseye!' : 'Found it!') : 'Next time!'}
       subtitle=${sum.found ? `${sum.line}.` : `It was ${target.name}.`} score=${mine.score} />
@@ -438,7 +499,7 @@ function Results({ puzzle, guesses, toast }) {
         ${sum.marks.slice(0, 28).map((m) => { const w = WARMTH.findIndex((x) => x.emoji === m); return html`<span class="hc-dot big" style=${`--c:${WARMTH[w]?.color || 'gray'}`}>${w === FOUND ? '★' : ''}</span>`; })}
         ${sum.marks.length > 28 && html`<small>+${sum.marks.length - 28} more</small>`}
       </div>
-      <button class="btn filled wide" onClick=${share}>Share</button>
+      <${ShareButton} text=${share} card=${() => hotColdCard(puzzle.number, mine)} toast=${toast} />
     </section>
     <${Countdown} label="Next puzzle in" />
     <${GroupFinished} game="hotcold" line=${(r) => summaryOf(r).line} />
