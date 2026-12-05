@@ -1,0 +1,62 @@
+/* Hot & Cold (js/games/hotcold.js). Warmth colors come in as --c. */
+
+.hc-map {
+  position: relative; border-radius: 26px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 8%, transparent);
+}
+.hc-map svg { display: block; width: 100%; height: 100%; }
+.hc-map .sea { fill: color-mix(in srgb, #5AA0D8 16%, var(--surface-container)); }
+.hc-map .graticule line { stroke: color-mix(in srgb, var(--on-surface) 9%, transparent); }
+.hc-map .land circle { fill: color-mix(in srgb, var(--on-surface) 22%, transparent); }
+.hc-map .pin .dot { fill: var(--c); stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .3)); }
+.hc-map .pin.latest .dot { stroke-width: 3; }
+.hc-map .pin .ring { fill: none; stroke: var(--c); stroke-width: 3; transform-origin: 0 0; animation: hc-pulse 1.4s ease-out infinite; }
+.hc-map .pin .star { fill: #fff; }
+@keyframes hc-pulse { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+
+.warmth {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 14px; white-space: nowrap;
+  font-size: 12px; font-weight: 700; color: var(--on-surface);
+  background: color-mix(in srgb, var(--c) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.warmth.large { font-size: 16px; font-weight: 800; padding: 6px 14px; border-radius: 18px; }
+
+.hc-latest { display: flex; flex-direction: column; gap: 12px; animation: pop-in .35s var(--ease-spring) both; }
+.hc-latest-top { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
+.hc-latest-top h2 { font: 800 24px/1.2 var(--font-display); margin-bottom: 6px; }
+.hc-way { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.hc-way-dial { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.hc-way small { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.hc-arrow { fill: currentColor; flex: none; transition: transform .5s var(--ease); }
+.hc-latest-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hc-border { color: rgb(242 128 56); }
+
+.hc-list { padding: 14px 16px 8px; }
+.hc-list ul { display: flex; flex-direction: column; }
+.hc-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--outline-variant); }
+.hc-list li:first-child { border-top: 0; }
+.hc-list li strong { flex: 1; min-width: 0; font-weight: 500; }
+.hc-list li.latest strong { font-weight: 800; }
+.hc-row-info { display: flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--on-surface-variant); }
+.hc-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c); display: grid; place-items: center; }
+.hc-list li.latest .hc-dot { box-shadow: 0 0 0 2px var(--surface-container), 0 0 0 4px color-mix(in srgb, var(--on-surface) 60%, transparent); }
+@media (max-width: 380px) { .hc-list li { flex-wrap: wrap; } .hc-row-info { width: 100%; padding-left: 26px; } }
+
+.give-up { align-self: center; }
+
+.hc-suggestions { padding: 4px 0; background: var(--surface-low); box-shadow: 0 4px 18px rgb(0 0 0 / .14); }
+.hc-suggestions li + li { border-top: 1px solid var(--outline-variant); }
+.hc-suggestions button {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 18px; border: 0; background: transparent; text-align: left;
+}
+.hc-suggestions button:active { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+
+.hc-answer { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.hc-answer-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.hc-answer-row h2 { font: 800 22px var(--font-display); }
+.hc-continent { padding: 6px 12px; border-radius: 16px; font-weight: 600; font-size: 14px; background: color-mix(in srgb, rgb(51 179 112) 22%, transparent); }
+
+.hc-share { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 290px; }
+.hc-dot.big { width: 32px; height: 32px; color: #fff; font-size: 15px; box-shadow: 0 2px 5px color-mix(in srgb, var(--c) 45%, transparent); }
+.hc-scale { display: flex; flex-wrap: wrap; gap: 6px; }

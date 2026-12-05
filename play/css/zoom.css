@@ -1,0 +1,48 @@
+/* Zoom Out (js/games/zoom.js). */
+
+.zoom-hint {
+  align-self: center; padding: 7px 14px; border-radius: 18px; font-weight: 700; font-size: 15px;
+  color: var(--game); background: color-mix(in srgb, var(--game) 15%, transparent);
+}
+
+.zoom-follow { display: flex; justify-content: center; }
+.zoom-frame {
+  position: relative; overflow: hidden; width: min(100%, calc(var(--max-h) * var(--a))); border-radius: 28px; --max-h: 60dvh;
+  background: var(--surface-high); box-shadow: 0 6px 20px rgb(0 0 0 / .15), inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+.zoom-frame img {
+  position: absolute; max-width: none; user-select: none; -webkit-user-drag: none;
+  transition: width .9s var(--ease), height .9s var(--ease), left .9s var(--ease), top .9s var(--ease);
+}
+@media (max-height: 700px) { .zoom-frame { --max-h: 48dvh; } }
+
+.zoom-meter { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 600; font-size: 15px; }
+.zoom-steps { display: flex; gap: 6px; align-items: center; }
+.zoom-steps span { width: 10px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--on-surface) 12%, transparent); transition: width .3s var(--ease), background-color .3s; }
+.zoom-steps span.on { background: var(--game); }
+.zoom-steps span.now { width: 22px; }
+
+.zoom-guesses { display: flex; flex-direction: column; gap: 8px; }
+.zoom-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.zoom-chips .badge { font-weight: 500; color: var(--on-surface); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.zoom-missing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+.zoom-missing-icon { font-size: 52px; }
+.zoom-missing h2 { font: 800 24px/1.2 var(--font-display); }
+
+.zoom-answer { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.zoom-answer img { width: 100%; height: auto; border-radius: 22px; display: block; }
+.zoom-answer-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 4px; }
+.zoom-answer-row h2 { font: 800 22px var(--font-display); }
+.zoom-credit { font-size: 12px; padding: 0 4px; }
+
+.zoom-lenses { display: flex; gap: 10px; }
+.lens {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 15px;
+  background: color-mix(in srgb, var(--on-surface) 5%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--game) 25%, transparent); opacity: .45;
+}
+.lens.seen { opacity: 1; background: color-mix(in srgb, var(--on-surface) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--game) 70%, transparent); }
+.lens.hit { opacity: 1; background: rgb(51 179 112); color: #fff; font-weight: 800; box-shadow: none; }
+.zoom-share-line { font: 800 20px var(--font-display); text-align: center; }
+.zoom-help-meter { display: flex; flex-direction: column; gap: 12px; }
+.zoom-help-meter .zoom-meter { justify-content: flex-start; }
