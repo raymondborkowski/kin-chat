@@ -9,7 +9,7 @@ export const REDIRECT_BASE = location.hostname.endsWith('github.io') ? PRODUCTIO
 
 /** Web Push (alerts): the server's VAPID public key, printed by scripts/web_push_keys.sh in the Kin repo.
     Empty means alerts aren't offered yet (the demo still shows them). Public: safe to ship. */
-export const WEB_PUSH_PUBLIC_KEY = '';
+export const WEB_PUSH_PUBLIC_KEY = 'BLhoCeJciqC_MdRVhpH5iZ0qhqm7sAaHfY0zqn8rnqMEOEg9AGFSOSUPReDk7adJp_aLcfBai6JSy6ZOuo3Srwc';
 
 /** Where iPhone users get the app. */
 export const GET_APP_URL = 'https://testflight.apple.com/join/9fxE4G1s';
