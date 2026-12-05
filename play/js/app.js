@@ -891,7 +891,8 @@ function App() {
 
   if (s.game === 'settings') return html`<${GroupSettings} key=${s.family.id} />`;
   const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame, ...Object.fromEntries(EXTRA_GAMES.map((x) => [x.id, x.Game])) };
-  if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} />`;
+  // Someone's game and a person's page open over a game's results too.
+  if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${PersonSheet} /><${TheirGameSheet} />`;
   const Page = { today: Today, league: League, me: Me }[s.tab];
   return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
     <${PersonSheet} /><${TheirGameSheet} /></div>`;

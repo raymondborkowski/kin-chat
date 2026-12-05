@@ -1,7 +1,7 @@
 // Pieces shared by Word Ladder, Scramble and Twelve: their stylesheets, the group's results today,
 // a yes/no sheet, and a typing field that stays above the phone's keyboard.
 import { html, useRef } from '../../vendor/preact-htm.js';
-import { state, leagueDaily, nameOf, person, openTheirGame, closeGame } from '../state.js';
+import { state, leagueDaily, nameOf, person, openTheirGame } from '../state.js';
 import { Avatar, Sheet } from '../ui.js';
 
 /** Adds play/css/<id>.css once, when the game's module loads. */
@@ -20,7 +20,7 @@ loadCss('words');
 export function theirGameRow(r) {
   if (r.person_id === state.me.id) return {};
   // The sheet lives on the app's pages, not over a game, so this leaves the game for Today with their game open.
-  const open = () => { closeGame(); openTheirGame(r.person_id, r.game, r.day); };
+  const open = () => openTheirGame(r.person_id, r.game, r.day);
   return {
     role: 'button', tabindex: 0, onClick: open,
     onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
