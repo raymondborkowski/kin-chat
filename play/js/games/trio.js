@@ -6,6 +6,7 @@ import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, local, leagueDaily, nameOf, person } from '../state.js';
 import { GameBar, Icon, Avatar, Countdown, Sheet, shareText } from '../ui.js';
+import { theirGameRow, TheirChevron } from './wordsShared.js';
 
 export const RIGHT = '🟩';
 export const WRONG = '🟥';
@@ -80,14 +81,15 @@ export function TrioGroupToday({ game, line }) {
     <h2 id=${`${game}-today-title`} class="card-title">The group today</h2>
     ${today.length <= 1 && html`<p class="muted">You're the first to finish. Nudge the others!</p>`}
     <ul class="list">
-      ${today.map((r) => html`<li class=${`list-row ${r.person_id === state.me.id ? 'me' : ''}`} key=${r.person_id}
-          aria-label=${`${nameOf(r.person_id)}: ${line(r)}, ${points(r.score)}`}>
+      ${today.map((r) => html`<li class=${`list-row ${r.person_id === state.me.id ? 'me' : 'tappable'}`} key=${r.person_id}
+          aria-label=${`${nameOf(r.person_id)}: ${line(r)}, ${points(r.score)}`} ...${theirGameRow(r)}>
         <${Avatar} person=${person(r.person_id)} size=${36} />
         <span class="list-text" aria-hidden="true"><strong>${nameOf(r.person_id)}</strong><small>${line(r)}</small></span>
         <span class="list-trailing trio-trailing" aria-hidden="true">
           <${TrioMarks} detail=${r.detail} size=${8} />
           <strong class=${`plus ${r.score >= 3 ? 'good' : ''}`}>+${r.score}</strong>
         </span>
+        <${TheirChevron} r=${r} />
       </li>`)}
     </ul>
   </section>`;

@@ -65,8 +65,17 @@ const shareTextFor = (number, row) => {
 function progress(puzzle) {
   const saved = local.get(key());
   const length = puzzle.start.length;
-  if (saved && Array.isArray(saved.steps) && saved.steps.every((w) => w.length === length)) return { steps: saved.steps, gaveUp: !!saved.gaveUp };
-  return { steps: [], gaveUp: false };
+  const tookBack = Array.isArray(saved?.tookBack) ? saved.tookBack : [];
+  if (saved && Array.isArray(saved.steps) && saved.steps.every((w) => w.length === length)) return { steps: saved.steps, gaveUp: !!saved.gaveUp, tookBack };
+  return { steps: [], gaveUp: false, tookBack: [] };
+}
+
+const MAX_TOOK_BACK = 20;
+
+/** What the result keeps in `play` (LadderPlay in Kin/PlayLadder.swift): the climb, giving up, and Undo's words. */
+export function playFrom({ steps, gaveUp, tookBack }) {
+  const back = (tookBack || []).slice(-MAX_TOOK_BACK);
+  return back.length ? { steps, gaveUp, tookBack: back } : { steps, gaveUp };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -121,7 +130,7 @@ function LadderGame() {
     setFinishing(true);
     input.current?.blur();
     const steps = final.steps.length;
-    recordDaily(ID, score(steps, par, !gaveUp), detail(steps, par, !gaveUp));
+    recordDaily(ID, score(steps, par, !gaveUp), detail(steps, par, !gaveUp), playFrom({ ...final, gaveUp }));
     if (gaveUp) setAnnounce("Here's a shortest way.");
     else { vibrate([10, 60, 10]); flash(steps < par ? 'Under par!' : steps === par ? 'Par!' : 'You made it!'); }
     await wait(gaveUp ? 300 : 1300);
@@ -150,7 +159,7 @@ function LadderGame() {
   const undo = () => {
     if (!p.steps.length || over) return;
     const word = p.steps.at(-1);
-    update({ ...p, steps: p.steps.slice(0, -1) });
+    update({ ...p, steps: p.steps.slice(0, -1), tookBack: [...(p.tookBack || []), word].slice(-MAX_TOOK_BACK) });
     setAnnounce(`Took back ${cap(word)}.`);
   };
 
@@ -216,7 +225,7 @@ function LadderGame() {
 const cap = (w = '') => w.charAt(0) + w.slice(1).toLowerCase();
 
 /** One word as a row of tiles: the changed letter lit, a dot under letters already matching the goal. */
-function Rung({ word, kind, changed = null, goal, length = word.length, label, small }) {
+export function Rung({ word, kind, changed = null, goal, length = word.length, label, small }) {
   const letters = [...word];
   return html`<div class=${`ladder-rung ${small ? 'small' : ''}`} role=${label ? 'img' : null} aria-label=${label || null} aria-hidden=${label ? null : 'true'}>
     ${Array.from({ length }, (_, i) => {
@@ -229,7 +238,7 @@ function Rung({ word, kind, changed = null, goal, length = word.length, label, s
 }
 
 /** A finished ladder, small: each word with its changed letter lit. */
-const MiniLadder = ({ words, goal }) => html`<div class="ladder-mini" role="img" aria-label=${words.map(cap).join(', then ')}>
+export const MiniLadder = ({ words, goal }) => html`<div class="ladder-mini" role="img" aria-label=${words.map(cap).join(', then ')}>
   ${words.map((w, i) => html`<${Rung} small word=${w} kind=${i === 0 ? 'start' : w === goal ? 'goal' : 'step'}
       changed=${i > 0 ? changedIndex(words[i - 1], w) : null} />`)}
 </div>`;

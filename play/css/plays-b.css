@@ -1,0 +1,81 @@
+/* How someone played Emoji Riddle, Word Ladder, Two Truths and Scramble (js/plays/emoji.js, ladder.js, truths.js,
+   scramble.js), and the chevron on a "group today" row that opens someone's game. */
+.their-chev { flex: none; margin-left: 4px; font-size: 22px; line-height: 1; color: var(--outline); }
+
+.pb { display: flex; flex-direction: column; gap: 12px; }
+.pb h4 { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--on-surface-variant); }
+.pb-summary { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); }
+.pb-dot {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px;
+  color: #fff; background: var(--surface-highest);
+}
+.pb-dot.right { background: var(--trio-green, #4DB86B); }
+.pb-dot.wrong { background: var(--trio-red, #EB5C54); }
+.pb-dot.hint { background: color-mix(in srgb, var(--tier1) 45%, transparent); }
+.pb-dot.open { background: transparent; box-shadow: inset 0 0 0 2px var(--outline-variant); }
+.pb-dot .icon { width: 14px; height: 14px; fill: currentColor; }
+
+/* Emoji Riddle */
+.pb-riddle { display: flex; align-items: center; gap: 14px; }
+.pb-emoji-board { flex: none; font-size: 30px; line-height: 1.2; padding: 8px 12px; border-radius: 16px; background: var(--surface-high); }
+.pb-riddle > span:last-child { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.pb-riddle .category-chip { padding: 3px 10px; font-size: 12px; }
+.pb-answer { font: 800 18px/1.2 var(--font-display); }
+.pb-steps { display: flex; flex-direction: column; gap: 8px; }
+.pb-step { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; }
+.pb-step > span:last-child, .pb-step > s, .pb-step > strong { padding-top: 1px; }
+.pb-step small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--on-surface-variant); }
+.pb-step.wrong s { color: var(--on-surface-variant); }
+.pb-step.gave-up { color: var(--on-surface-variant); }
+.pb-pattern { font: 700 15px/1.4 ui-monospace, "Roboto Mono", Menlo, monospace; white-space: pre-wrap; }
+
+/* Word Ladder: the game's own tiles, a little smaller. */
+.pb-ladder {
+  --paper: #FFFAF2; --ink-tile: #453833; --ink-text: #fff; --goal: #2E8C57; --tint: #34C759;
+}
+@media (prefers-color-scheme: dark) { .pb-ladder { --paper: #36302E; --ink-tile: #F5EBDB; --ink-text: #291F1A; --tint: #30D158; } }
+.pb-ladders { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+.pb-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pb-col .ladder-mini { --t: 24px; gap: 5px; }
+.pb-col.faint .ladder-mini { --t: 20px; opacity: .75; }
+.pb-gave-up { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pb-gave-up .ladder-mini { --t: 24px; }
+.pb-gave-up .faded { opacity: .4; }
+.pb-gave-up small { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.pb-gap { color: var(--outline); line-height: 1; }
+.pb-took-back { display: flex; flex-direction: column; gap: 6px; }
+.pb-took-back > span { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-chip { padding: 3px 9px; border-radius: 12px; background: var(--surface-high); font: 700 14px/1.3 var(--font-display); letter-spacing: .06em; color: var(--on-surface-variant); }
+
+/* Two Truths */
+.pb-truths { gap: 10px; }
+.pb-round { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface-high); }
+.pb-round header { display: flex; align-items: center; gap: 8px; }
+.pb-round header strong { flex: 1; font-weight: 800; color: hsl(var(--hue) 60% 32%); }
+@media (prefers-color-scheme: dark) { .pb-round header strong { color: hsl(var(--hue) 70% 76%); } }
+.pb-round header small { font-size: 12px; color: var(--outline); font-variant-numeric: tabular-nums; }
+.pb-round ul { display: flex; flex-direction: column; gap: 4px; }
+.pb-statement { display: flex; gap: 8px; padding: 6px 8px; border-radius: 12px; font-size: 14px; color: var(--on-surface-variant); }
+.pb-statement.fake, .pb-statement.picked { color: var(--on-surface); }
+/* Their pick is outlined in the statement's own color, as in the game: red for the fake, green for a truth. */
+.pb-statement.picked { font-weight: 700; --c: var(--trio-green, #4DB86B); box-shadow: inset 0 0 0 2px var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
+.pb-statement.picked.fake { --c: var(--trio-red, #EB5C54); }
+.pb-tick { flex: none; width: 14px; font-weight: 900; font-size: 12px; line-height: 1.6; color: var(--trio-green, #4DB86B); }
+.pb-statement.fake .pb-tick { color: var(--trio-red, #EB5C54); }
+.pb-tags { display: flex; gap: 6px; margin-top: 3px; }
+.pb-tag { padding: 1px 7px; border-radius: 8px; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--surface); }
+.pb-tag.fake { background: var(--trio-red, #EB5C54); }
+.pb-tag.pick { background: var(--on-surface-variant); }
+
+/* Scramble */
+.pb-theme { font: 700 16px/1.3 var(--font-display); letter-spacing: 0; text-transform: none; color: var(--on-surface); }
+.pb-scramble ul { display: flex; flex-direction: column; gap: 10px; }
+.pb-word { display: flex; align-items: flex-start; gap: 10px; }
+.pb-word-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pb-word-text > span { display: flex; align-items: baseline; gap: 8px; }
+.pb-word-text strong { font: 800 17px/1.3 var(--font-display); letter-spacing: .1em; }
+.pb-word.missed strong { color: var(--on-surface-variant); }
+.pb-jumble { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--outline); }
+.pb-word-text small { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.pb-misses { font-size: 12px; color: var(--trio-red, #EB5C54); letter-spacing: .05em; }
+.pb-place { flex: none; padding: 2px 8px; border-radius: 10px; background: var(--surface-high); font-size: 11px; font-weight: 800; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }

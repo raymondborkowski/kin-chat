@@ -46,8 +46,26 @@ export function summary(row) {
 function progress(puzzle) {
   const saved = local.get(key());
   const ok = (list) => Array.isArray(list) && list.every((i) => Number.isInteger(i) && i >= 0 && i < puzzle.ordered.length);
-  if (saved && ok(saved.solved) && ok(saved.hinted)) return { solved: saved.solved, hinted: saved.hinted, finished: !!saved.finished };
-  return { solved: [], hinted: [], finished: false };
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  if (saved && ok(saved.solved) && ok(saved.hinted)) {
+    return { solved: saved.solved, hinted: saved.hinted, finished: !!saved.finished, answers: obj(saved.answers), misses: obj(saved.misses) };
+  }
+  return { solved: [], hinted: [], finished: false, answers: {}, misses: {} };
+}
+
+const MAX_MISSES = 6;
+
+/** What the result keeps in `play` (ScramblePlay in Kin/PlayScramble.swift): per word, shortest first, what was
+    typed, the hint, solved and the misses; and the order they were solved in. */
+export function playFrom(p, count) {
+  const words = Array.from({ length: count }, (_, i) => {
+    const w = { hint: p.hinted.includes(i), solved: p.solved.includes(i) };
+    if (p.answers?.[i]) w.typed = p.answers[i];
+    const misses = (p.misses?.[i] || []).slice(-MAX_MISSES);
+    if (misses.length) w.misses = misses;
+    return w;
+  });
+  return { words, order: p.solved };
 }
 
 const Marks = ({ detail: d, size = 9 }) => html`<span class="scramble-marks" style=${`--sq:${size}px`} aria-hidden="true">
@@ -108,7 +126,7 @@ function ScrambleGame() {
     input.current?.blur();
     const done = { ...final, finished: true };
     update(done);
-    recordDaily(ID, score(done.solved.length), detail(done, words.length));
+    recordDaily(ID, score(done.solved.length), detail(done, words.length), playFrom(done, words.length));
     const all = done.solved.length === words.length;
     if (all) flash('All five!');
     await wait(all ? 1300 : 300);
@@ -116,7 +134,7 @@ function ScrambleGame() {
   };
 
   const solve = (i, answer) => {
-    const next = { ...p, solved: [...p.solved, i] };
+    const next = { ...p, solved: [...p.solved, i], answers: { ...p.answers, [i]: answer } };
     update(next);
     setTyped('');
     vibrate([10, 50, 10]);
@@ -138,6 +156,7 @@ function ScrambleGame() {
     if (hit != null) return solve(hit, answer);
     setShake((n) => n + 1);
     vibrate([30, 40, 30]);
+    update({ ...p, misses: { ...p.misses, [current]: [...(p.misses?.[current] || []), answer].slice(-MAX_MISSES) } });
     const word = words[current];
     if (answer.length !== word.length) flash(`This one has ${word.length} letters`);
     else if ([...answer].sort().join('') !== [...word].sort().join('')) flash('Use the letters shown');
