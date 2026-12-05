@@ -403,8 +403,40 @@ function GameRow({ game, st }) {
   </li>`;
 }
 
-function GroupTodayBoard() {
+/** One person's game today, as the board shows it once I've played that game myself. */
+function resultDetail(id, row) {
   const s = state;
+  if (id === 'word') return html`<${MiniGrid} grid=${row.grid} size=${5} /><span class="guess">${row.solved ? `${row.guesses}/6` : 'X/6'}</span>`;
+  if (id === 'groups') return html`<${MiniGrid} grid=${row.detail} kind="groups" size=${5} />`;
+  if (id === 'closest') return html`<span class="detail-line">Guessed ${closestFormat(Number(row.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`;
+  const x = extra(id);
+  return x?.cell?.(row, s.puzzles[id]) || html`<span class="detail-line">${x?.done(row, s.puzzles[id]) || 'Finished'}</span>`;
+}
+
+/** Tapped open under someone's row: each of their games today. Covered until I've played that game. */
+function PersonDay({ id }) {
+  const s = state;
+  const isMe = id === s.me.id;
+  return html`<div class="person-day">
+    ${groupGames().map((g) => {
+      const row = g.id === 'word' ? leagueWord().find((r) => r.person_id === id && r.day === s.today)
+        : leagueDaily().find((r) => r.person_id === id && r.day === s.today && r.game === g.id);
+      const iPlayed = isMe || gameState(g.id).status === 'done';
+      const points = row ? (g.id === 'word' ? wordPoints(row) : row.score) : null;
+      return html`<div class=${`person-game g-${g.id}`} key=${g.id}>
+        <span class="game-icon tiny"><${GameIcon} game=${g} size=${14} /></span>
+        <span class="person-game-name">${g.short || g.title}</span>
+        <span class="person-game-detail">${!row ? html`<span class="muted small">Not yet</span>`
+          : iPlayed ? resultDetail(g.id, row) : html`<span class="muted small">🙈 Play it to see</span>`}</span>
+        ${row && html`<span class="person-game-points">+${points}</span>`}
+      </div>`;
+    })}
+  </div>`;
+}
+
+function GroupTodayBoard() {
+  const s = useStore();
+  const [open, setOpen] = useState(null);
   const board = todayBoard();
   const games = groupGames().length;
   const played = new Set(board.map((r) => r.id));
@@ -419,14 +451,19 @@ function GroupTodayBoard() {
     </div>
     ${!board.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
     <ol class="list">
-      ${board.map((r) => html`<li class=${`list-row ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
-        <span class="rank" aria-label=${`Rank ${r.rank}`}>${medal(r.rank) || r.rank}</span>
-        <${Avatar} person=${person(r.id)} size=${38} />
-        <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.played} of ${games} ${games === 1 ? 'game' : 'games'}</small></span>
-        <span class="list-trailing big-points">${r.points}<small>${r.points === 1 ? 'pt' : 'pts'}</small></span>
+      ${board.map((r) => html`<li class=${`board-entry ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
+        <button class="list-row board-toggle" aria-expanded=${open === r.id} onClick=${() => setOpen(open === r.id ? null : r.id)}>
+          <span class="rank" aria-label=${`Rank ${r.rank}`}>${medal(r.rank) || r.rank}</span>
+          <span class="avatar-wrap"><${Avatar} person=${person(r.id)} size=${38} />${r.rank === 1 && r.points > 0 && html`<span class="crown" aria-hidden="true">👑</span>`}</span>
+          <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.played} of ${games} ${games === 1 ? 'game' : 'games'}</small></span>
+          <span class="list-trailing big-points">${r.points}<small>${r.points === 1 ? 'pt' : 'pts'}</small></span>
+          <span class=${`chev ${open === r.id ? 'up' : ''}`} aria-hidden="true"><${Icon} name="expand" size=${20} /></span>
+        </button>
+        ${open === r.id && html`<${PersonDay} id=${r.id} />`}
       </li>`)}
     </ol>
     ${waiting.length > 0 && html`<p class="muted small still-to-play">Still to play: ${waiting.slice(0, 3).map(nameOf).join(', ')}${waiting.length > 3 ? ` and ${waiting.length - 3} more` : ''}</p>`}
+    ${board.length > 0 && html`<p class="fine-print">Tap someone to see their games. Each one shows once you've played it.</p>`}
   </section>`;
 }
 

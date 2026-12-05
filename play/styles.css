@@ -678,3 +678,20 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .step-n { width: 28px; height: 28px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 14px; }
 .ios-share { vertical-align: -4px; color: #0A84FF; }
 .install-card .install-steps li { background: var(--surface); }
+
+/* The group today: tap someone for their games */
+.board-entry { list-style: none; }
+.board-toggle { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 16px; }
+.board-entry.me .board-toggle { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.avatar-wrap { position: relative; display: inline-grid; flex: none; }
+.crown { position: absolute; top: -10px; right: -8px; font-size: 16px; }
+.chev { display: grid; color: var(--on-surface-variant); transition: transform .2s var(--ease); }
+.chev.up { transform: rotate(180deg); }
+.person-day { margin: 2px 4px 10px 44px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--on-surface) 5%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.person-game { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.game-icon.tiny { width: 24px; height: 24px; border-radius: 7px; }
+.person-game-name { width: 66px; flex: none; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-game-detail { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; overflow: hidden; }
+.person-game-detail .guess { max-width: none; }
+.detail-line { color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-game-points { flex: none; font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
