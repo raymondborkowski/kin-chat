@@ -532,7 +532,7 @@ function HotColdHelp({ open, onClose }) {
 export default {
   id: 'hotcold',
   title: 'Hot & Cold',
-  pitch: 'Find the mystery country.',
+  pitch: 'Find the secret country',
   emoji: '🌍',
   short: 'Hot',
   Game: HotColdGame,

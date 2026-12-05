@@ -326,7 +326,7 @@ function RareHelp({ open, onClose }) {
 export default {
   id: 'rare',
   title: 'Rare Find',
-  pitch: 'Name it. Rarer scores more.',
+  pitch: 'Name something nobody else will',
   emoji: '💎',
   short: 'Rare',
   Game: RareGame,

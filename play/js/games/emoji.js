@@ -249,7 +249,7 @@ function EmojiHelp({ open, onClose }) {
 export default {
   id: 'emoji',
   title: 'Emoji Riddle',
-  pitch: 'Guess the title from emoji.',
+  pitch: 'Guess the movie from emoji',
   emoji: '🤔',
   short: 'Emoji',
   Game: EmojiGame,

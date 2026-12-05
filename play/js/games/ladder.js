@@ -325,7 +325,7 @@ function LadderHelp({ open, onClose }) {
 export default {
   id: ID,
   title: 'Word Ladder',
-  pitch: 'One letter at a time.',
+  pitch: 'Change one letter at a time',
   emoji: '🪜',
   short: 'Ladder',
   Game: LadderGame,

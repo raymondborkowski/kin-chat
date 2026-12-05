@@ -263,7 +263,7 @@ function TwelveHelp({ open, onClose }) {
 export default {
   id: ID,
   title: 'Twelve',
-  pitch: 'Twelve quick questions.',
+  pitch: '12 quick quiz questions',
   emoji: '🔢',
   short: 'Twelve',
   Game: TwelveGame,

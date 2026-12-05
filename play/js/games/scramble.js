@@ -336,7 +336,7 @@ function ScrambleHelp({ open, onClose }) {
 export default {
   id: ID,
   title: 'Scramble',
-  pitch: 'Unscramble five words.',
+  pitch: 'Unscramble 5 mixed-up words',
   emoji: '🔀',
   short: 'Scramble',
   Game: ScrambleGame,

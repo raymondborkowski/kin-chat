@@ -158,9 +158,9 @@ function Brand({ children }) {
 }
 
 const BASE_GAMES = [
-  { id: 'word', title: 'Daily Word', icon: 'word', pitch: 'Five letters, six tries', short: 'Word' },
-  { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: '16 words, 4 hidden groups', short: 'Groups' },
-  { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'One number. Guess closest.', short: 'Closest' },
+  { id: 'word', title: 'Daily Word', icon: 'word', pitch: 'Guess the secret 5-letter word', short: 'Word' },
+  { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: 'Sort 16 words into 4 groups', short: 'Groups' },
+  { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'Guess a number. Closest wins!', short: 'Closest' },
 ];
 const GAMES = [...BASE_GAMES, ...EXTRA_GAMES];
 const extra = (id) => EXTRA_GAMES.find((g) => g.id === id);
@@ -424,16 +424,16 @@ function ProgressRow({ plan }) {
   const done = plan.filter((g) => g.state.status === 'done').length;
   const points = plan.reduce((t, g) => t + (g.state.status === 'done' ? g.state.points || 0 : 0), 0);
   const streak = myStreak();
-  return html`<section class="card progress-card" aria-label=${`${done} of ${plan.length} played, ${points} points today`}>
+  return html`<section class="card progress-card" aria-label=${`${done} of ${plan.length} done today, ${points} points`}>
     <span class="progress-ring" style=${`--p:${plan.length ? done / plan.length : 0}`} aria-hidden="true"><span>${done}/${plan.length}</span></span>
     <span class="progress-text">
-      <strong>${done === plan.length ? 'All played today' : `${done} of ${plan.length} played`}</strong>
+      <strong>${done === plan.length ? 'All done today!' : `${done} of ${plan.length} done today`}</strong>
       <span class="progress-meta">
-        <span class=${points ? 'pts' : ''}>+${points} today</span>
-        ${streak > 0 && html`<span class="streak" aria-label=${`${streak}-day streak`}>🔥 ${streak} ${streak === 1 ? 'day' : 'days'}</span>`}
+        ${streak > 0 ? html`<span class="streak">🔥 ${streak} ${streak === 1 ? 'day' : 'days'} in a row</span>`
+          : html`<span class=${points ? 'pts' : ''}>${points ? `⭐ ${points} ${points === 1 ? 'point' : 'points'} today` : 'Play one to start a streak'}</span>`}
       </span>
     </span>
-    <${Countdown} label="New in" seconds=${false} />
+    <${Countdown} label="New games in" seconds=${false} />
   </section>`;
 }
 

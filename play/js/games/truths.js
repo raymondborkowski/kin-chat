@@ -169,7 +169,7 @@ function TruthsHelp({ open, onClose }) {
 export default {
   id: 'truths',
   title: 'Two Truths',
-  pitch: 'Three facts. Spot the fake.',
+  pitch: 'Spot the fake fact',
   emoji: '🕵️',
   short: 'Truths',
   Game: TruthsGame,

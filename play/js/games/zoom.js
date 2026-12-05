@@ -318,7 +318,7 @@ function ZoomHelp({ open, onClose, puzzle }) {
 export default {
   id: 'zoom',
   title: 'Zoom Out',
-  pitch: 'What is it? Zoom out to see.',
+  pitch: 'Guess the zoomed-in picture',
   emoji: '🔍',
   short: 'Zoom',
   Game: ZoomGame,

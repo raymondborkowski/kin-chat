@@ -262,7 +262,7 @@ function OrderHelp({ open, onClose }) {
 export default {
   id: 'order',
   title: 'In Order',
-  pitch: 'Five things. Put them in order.',
+  pitch: 'Put 5 things in order',
   emoji: '🔢',
   short: 'Order',
   Game: OrderGame,
