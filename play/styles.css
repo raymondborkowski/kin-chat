@@ -857,3 +857,18 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   font-weight: 600; font-size: 15px; text-align: center; box-shadow: 0 4px 16px rgb(0 0 0 / .2);
   animation: toast-in .25s var(--ease-spring);
 }
+
+/* Sign in with Apple, in Apple's own style: black, white logo, same size as Google's button. */
+.apple-button {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px;
+  border: 0; border-radius: 24px; background: #000; color: #fff; font: 500 19px/1 -apple-system, system-ui, sans-serif;
+  cursor: pointer; margin-bottom: 12px;
+}
+.apple-button:disabled { opacity: .7; }
+@media (prefers-color-scheme: dark) { .apple-button { background: #fff; color: #000; } }
+.signin-methods { list-style: none; padding: 0; margin: 0 0 12px; }
+.signin-methods li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line, #0001); }
+.signin-methods .signin-name { display: flex; align-items: center; gap: 8px; font-weight: 600; flex: 1; }
+.signin-methods .signin-name svg { width: 18px; height: 18px; }
+.signin-methods .linked { color: #1e8e3e; font-weight: 600; }
+.card .gsi-button, .card .apple-button { margin-bottom: 10px; }

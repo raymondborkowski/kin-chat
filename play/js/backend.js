@@ -85,6 +85,34 @@ export const live = {
     must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: REDIRECT_BASE + query } }));
   },
 
+  async signInWithApple(query) {
+    const sb = await supabase();
+    must(await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: REDIRECT_BASE + query } }));
+  },
+
+  /** The ways I can sign in: 'apple', 'google'. */
+  async signInMethods() {
+    const sb = await supabase();
+    const { data } = await sb.auth.getUserIdentities();
+    return (data?.identities ?? []).map((i) => i.provider);
+  },
+
+  /** Adds Apple or Google to the account I'm signed in to (a trip to the provider and back). */
+  async linkSignIn(provider) {
+    const sb = await supabase();
+    must(await sb.auth.linkIdentity({ provider, options: { redirectTo: REDIRECT_BASE + '?linked=' + provider } }));
+  },
+
+  async unlinkSignIn(provider) {
+    const sb = await supabase();
+    const { data } = await sb.auth.getUserIdentities();
+    const all = data?.identities ?? [];
+    if (all.length < 2) throw new Error('Keep at least one way to sign in.');
+    const identity = all.find((i) => i.provider === provider);
+    if (identity) must(await sb.auth.unlinkIdentity(identity));
+    await sb.auth.refreshSession();
+  },
+
   async signOut() {
     const sb = await supabase();
     await sb.auth.signOut();

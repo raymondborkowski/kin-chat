@@ -10,6 +10,7 @@ import {
   voters, addSolo, removeSolo, openSuggestions, declinedUntil, suggestGame, voteGame, withdrawSuggestion, swapGame, openMoreGames,
 } from './state.js';
 import { friendly } from './backend.js';
+import { APPLE_WEB } from './config.js';
 import { Icon, GoogleLogo, Avatar, Countdown, Sheet, useToast } from './ui.js';
 import { WordGame } from './word.js';
 import { GroupsGame, groupsProgress } from './groups.js';
@@ -179,11 +180,13 @@ function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(s.error);
   useEffect(() => { if (s.invite) backend.invitePreview(s.invite).then(setPreview).catch(() => {}); }, []);
-  const go = async () => {
-    setBusy(true); setError(null);
+  const go = async (provider) => {
+    setBusy(provider); setError(null);
     const query = s.invite ? `?invite=${encodeURIComponent(s.invite)}` : s.code ? `?code=${encodeURIComponent(s.code)}` : '';
-    try { await backend.signInWithGoogle(query + (isDemo ? `${query ? '&' : '?'}demo=1` : '')); } catch (e) { setError(friendly(e)); setBusy(false); }
+    const full = query + (isDemo ? `${query ? '&' : '?'}demo=1` : '');
+    try { await (provider === 'apple' ? backend.signInWithApple(full) : backend.signInWithGoogle(full)); } catch (e) { setError(friendly(e)); setBusy(false); }
   };
+  const methods = signInChoices();
   return html`<main class="onboarding" id="main">
     <${Brand}>
       ${preview
@@ -195,15 +198,76 @@ function SignIn() {
         <strong>${g.title}</strong><small>${g.pitch}</small></li>`)}
     </ul>
     <div class="signin-actions">
-      <button class="gsi-button" onClick=${go} disabled=${busy}>
-        <span class="gsi-logo"><${GoogleLogo} /></span>
-        <span class="gsi-text">${busy ? 'Opening Google…' : 'Continue with Google'}</span>
-      </button>
+      ${methods.map((m) => html`<${SignInButton} provider=${m} busy=${busy === m} disabled=${!!busy} onClick=${() => go(m)} />`)}
       ${error && html`<p class="error" role="alert">${error}</p>`}
-      <p class="fine-print">Google only signs you in, so you can pick up on any phone. In the family you're the name you choose.
+      <p class="fine-print">${methods.length > 1 ? 'Apple or Google' : 'Google'} only signs you in, so you can pick up on any phone. In the family you're the name you choose.
         ${' '}<a href="../privacy.html">Privacy</a></p>
     </div>
   </main>`;
+}
+
+/** Apple devices get Sign in with Apple first, then Google; Android gets Google; anything else gets both. */
+const onAndroid = () => /Android/i.test(navigator.userAgent);
+const onApple = () => /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
+function signInChoices() {
+  if (!APPLE_WEB || onAndroid()) return ['google'];
+  return onApple() ? ['apple', 'google'] : ['google', 'apple'];
+}
+
+const AppleLogo = () => html`<svg viewBox="0 0 17 20" width="17" height="20" aria-hidden="true"><path fill="currentColor"
+  d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.8 2 5.8 1 7.4c-1.9 3.3-.5 8.2 1.4 10.9.9 1.3 2 2.8 3.4 2.7 1.4-.1 1.9-.9 3.5-.9s2.1.9 3.5.9c1.5 0 2.4-1.3 3.3-2.7 1-1.5 1.5-3 1.5-3.1-.1 0-2.9-1.1-3-4.6zM11.4 2.9c.8-.9 1.3-2.2 1.1-3.4-1.1 0-2.4.7-3.2 1.6-.7.8-1.3 2.1-1.2 3.3 1.2.1 2.5-.6 3.3-1.5z"/></svg>`;
+
+/** One big sign-in button, in each provider's own style. */
+function SignInButton({ provider, busy, disabled, onClick, label }) {
+  if (provider === 'apple') {
+    return html`<button class="apple-button" onClick=${onClick} disabled=${disabled}>
+      <${AppleLogo} /><span>${busy ? 'Opening Apple…' : label || 'Continue with Apple'}</span></button>`;
+  }
+  return html`<button class="gsi-button" onClick=${onClick} disabled=${disabled}>
+    <span class="gsi-logo"><${GoogleLogo} /></span>
+    <span class="gsi-text">${busy ? 'Opening Google…' : label || 'Continue with Google'}</span></button>`;
+}
+
+/** Me › Sign-in: Apple and Google on one account, so either one gets you in. */
+function SignInMethods() {
+  const s = useStore();
+  const [methods, setMethods] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => backend.signInMethods().then(setMethods).catch(() => setMethods([]));
+  useEffect(() => {
+    if (isDemo) return setMethods(['google']);
+    load();
+    const linked = new URLSearchParams(location.search).get('linked');
+    if (linked) {
+      setMessage(`${linked === 'apple' ? 'Apple' : 'Google'} is linked. You can sign in with either one now.`);
+      history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]linked=\w+/, ''));
+    }
+  }, []);
+  if (!methods) return null;
+  const choices = signInChoices();
+  const name = (p) => (p === 'apple' ? 'Apple' : 'Google');
+  const act = async (work) => {
+    setBusy(true); setMessage(null);
+    try { await work(); await load(); } catch (e) { setMessage(friendly(e)); }
+    setBusy(false);
+  };
+  return html`<section class="card" aria-labelledby="signin-title">
+    <h2 id="signin-title" class="card-title">Sign-in</h2>
+    <ul class="signin-methods">
+      ${['apple', 'google'].map((p) => html`<li>
+        <span class="signin-name">${p === 'apple' ? html`<${AppleLogo} />` : html`<${GoogleLogo} />`} ${name(p)}</span>
+        ${methods.includes(p)
+          ? html`<span class="linked">✓ Linked</span>
+              ${methods.length > 1 && html`<button class="btn text small" disabled=${busy} onClick=${() => act(() => backend.unlinkSignIn(p))}>Unlink</button>`}`
+          : html`<span class="muted">Not linked</span>`}
+      </li>`)}
+    </ul>
+    ${choices.filter((p) => !methods.includes(p)).map((p) => html`<${SignInButton} provider=${p} label=${`Link ${name(p)}`}
+      disabled=${busy || isDemo} onClick=${() => act(() => backend.linkSignIn(p))} />`)}
+    <p class="muted small">Link both and you can sign in with either one, on any phone or computer.</p>
+    ${message && html`<p class="small" role="status">${message}</p>`}
+  </section>`;
 }
 
 function Join() {
@@ -1199,15 +1263,16 @@ function Me() {
     <${InstallCard} />
     <${AlertsCard} />
     <${BlockedPeople} />
+    <${SignInMethods} />
     <section class="card account" aria-labelledby="account-title">
       <h2 id="account-title" class="card-title">Account</h2>
-      <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in with Google as ${s.user?.email || 'you'}.`}</p>
+      <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in as ${s.user?.email || 'you'}.`}</p>
       <p class="muted small">Your results are saved to your family, so you can sign in on any phone and pick up where you left off.
         Games you've started but not finished stay on this device.</p>
       <button class="btn outlined" onClick=${() => setConfirming(true)}><${Icon} name="logout" size=${18} /> Sign out</button>
       ${confirming && html`<div class="confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
         <h3 id="confirm-title">Sign out of Kin-Chat?</h3>
-        <p id="confirm-text" class="muted small">You'll need to continue with the same Google account to get back into your family.
+        <p id="confirm-text" class="muted small">You'll need to sign in with the same Apple or Google account to get back into your family.
           Anything not yet saved on this device (an unfinished game) is only here.</p>
         <div class="button-row start">
           <button class="btn filled danger" onClick=${signOut}>Sign out</button>
