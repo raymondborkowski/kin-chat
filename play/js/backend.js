@@ -2,13 +2,17 @@
 import { SUPABASE_URL, SUPABASE_KEY, REDIRECT_BASE } from './config.js';
 
 let client;
+let group = null;
 
+/** The client, sending the active group as `x-kin-group` so writes and RPCs act as my person there.
+    Rebuilt when the group changes; the sign-in is shared through the same storage key. */
 async function supabase() {
   if (client) return client;
   const { createClient } = await import('../vendor/supabase.js');
   // Implicit flow: the session comes back in the URL's #fragment, so ?code= and ?invite= survive the trip.
   client = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'kin.auth' },
+    global: { headers: group ? { 'x-kin-group': group } : {} },
   });
   return client;
 }
@@ -19,7 +23,12 @@ export function friendly(error) {
   const known = [
     [/wrong code/i, "That family code didn't work. Check the link you were sent, or ask for a new one."],
     [/too many tries/i, 'Too many tries. Please wait an hour and try again.'],
+    [/people_user_family_key|already in (this|that) group/i, "You're already in that group."],
     [/already in a family/i, "You're already in a family on this account."],
+    [/only the group organizer/i, 'Only the group organizer can change this.'],
+    [/keep at least one game/i, 'Keep at least one game on.'],
+    [/name must be/i, 'Group names can be 1 to 60 characters.'],
+    [/your only group/i, "This is your only group, so you can't leave it."],
     [/name required/i, 'Please add your name.'],
     [/already joined/i, text],
     [/provider is not enabled|unsupported provider/i, "Google sign-in isn't switched on yet. Please try again a little later."],
@@ -29,6 +38,8 @@ export function friendly(error) {
   return (known.find(([re]) => re.test(text)) || [null, 'Something went wrong. Please try again.'])[1];
 }
 
+const FAMILY = 'id, name, emoji, games, organizer_id';
+
 function must({ data, error }) {
   if (error) throw error;
   return data;
@@ -36,6 +47,14 @@ function must({ data, error }) {
 
 export const live = {
   demo: false,
+
+  /** Points every later request at one group (or none). */
+  setGroup(id) {
+    if (id === group) return;
+    group = id;
+    client?.auth.stopAutoRefresh();
+    client = null;
+  },
 
   /** The signed-in user (after any Google redirect has been read from the URL), or null. */
   async user() {
@@ -86,33 +105,51 @@ export const live = {
     return homes;
   },
 
+  /** Returns my new person's id. */
   async joinWithCode(code, name, householdId, householdName) {
     const sb = await supabase();
-    must(await sb.rpc('join_family_as_new', {
+    return must(await sb.rpc('join_family_as_new', {
       code: code.trim(), my_name: name.trim(),
       p_household_id: householdId || null, p_household_name: householdId ? null : householdName.trim(),
     }));
   },
 
-  /** False if the link expired or was used; throws for anything else. */
+  /** My new person's id, or false if the link expired or was used; throws for anything else. */
   async acceptInvite(token) {
     const sb = await supabase();
-    return must(await sb.rpc('accept_invite', { p_token: token })) != null;
+    return must(await sb.rpc('accept_invite', { p_token: token })) ?? false;
   },
 
-  /** Me, found by my sign-in (people.user_id = auth.uid()), or null if I haven't joined a family. */
-  async me(user) {
+  /** Every group I'm in, newest first: [{ me, family }]. Empty if I haven't joined one. */
+  async memberships(user) {
     const sb = await supabase();
-    return must(await sb.from('people').select('id, family_id, name, emoji').eq('user_id', user.id).maybeSingle());
+    const mine = must(await sb.from('people').select('id, family_id, name, emoji, joined_at')
+      .eq('user_id', user.id).order('joined_at', { ascending: false })) || [];
+    if (!mine.length) return [];
+    const families = must(await sb.from('families').select(FAMILY).in('id', mine.map((p) => p.family_id))) || [];
+    return mine
+      .map((me) => ({ me, family: families.find((f) => f.id === me.family_id) }))
+      .filter((m) => m.family);
   },
 
   async family(familyId) {
     const sb = await supabase();
     const [family, people] = await Promise.all([
-      sb.from('families').select('id, name').eq('id', familyId).maybeSingle(),
-      sb.from('people').select('id, name, emoji, role, leaderboards, in_memory, user_id, uses_app'),
+      sb.from('families').select(FAMILY).eq('id', familyId).maybeSingle(),
+      sb.from('people').select('id, name, emoji, role, leaderboards, in_memory, user_id, uses_app').eq('family_id', familyId),
     ]);
     return { family: must(family), people: must(people) || [] };
+  },
+
+  /** Organizer only. Leave a field undefined to keep it. */
+  async updateGroup(familyId, { name, emoji, games }) {
+    const sb = await supabase();
+    must(await sb.rpc('update_group', { p_family: familyId, p_name: name ?? null, p_emoji: emoji ?? null, p_games: games ?? null }));
+  },
+
+  async leaveGroup(familyId) {
+    const sb = await supabase();
+    must(await sb.rpc('leave_group', { p_family: familyId }));
   },
 
   /** Today's three puzzles from the shared schedule. */
@@ -122,12 +159,12 @@ export const live = {
     return Object.fromEntries(rows.map((r) => [r.game, r.payload]));
   },
 
-  /** The family's results since `since`, plus all of my own Daily Words for streaks. */
-  async results(since, meId) {
+  /** The group's results since `since`, plus all of my own Daily Words for streaks. */
+  async results(since, meId, familyId) {
     const sb = await supabase();
     const [word, daily, mine] = await Promise.all([
-      sb.from('word_results').select('person_id, day, guesses, solved, grid').gte('day', since),
-      sb.from('daily_results').select('person_id, day, game, score, detail').gte('day', since),
+      sb.from('word_results').select('person_id, day, guesses, solved, grid').eq('family_id', familyId).gte('day', since),
+      sb.from('daily_results').select('person_id, day, game, score, detail').eq('family_id', familyId).gte('day', since),
       sb.from('word_results').select('person_id, day, guesses, solved, grid').eq('person_id', meId),
     ]);
     return { word: must(word) || [], daily: must(daily) || [], myWords: must(mine) || [] };

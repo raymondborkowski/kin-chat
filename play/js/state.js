@@ -1,4 +1,4 @@
-// App state: who I am, my family, today's puzzles and the results, plus the little bit of routing.
+// App state: who I am, my groups and the one in focus, today's puzzles and the results, plus the little bit of routing.
 import { useState, useEffect } from '../vendor/preact-htm.js';
 import { dayKey, addDays, weekStart, firstName } from './core.js';
 import { friendly } from './backend.js';
@@ -12,8 +12,10 @@ export const state = {
   phase: 'loading', // loading | signin | join | ready | error
   error: null,
   user: null,
-  me: null,
-  family: null,
+  groups: [], // every group I'm in, newest first: [{ me, family }]
+  adding: false, // joining another group from inside the app
+  me: null, // my person in the active group
+  family: null, // the active group
   people: [],
   today: dayKey(),
   puzzles: {},
@@ -74,12 +76,17 @@ export const local = {
 // ---------------------------------------------------------------------------------------------
 // People
 
+export const ALL_GAMES = ['word', 'groups', 'closest'];
+/** The daily games this group has on. */
+export const gamesOn = () => state.family?.games || ALL_GAMES;
+export const isOrganizer = () => !!state.me && state.family?.organizer_id === state.me.id;
+
 export const person = (id) => state.people.find((p) => p.id === id);
 export const nameOf = (id) => (id === state.me?.id ? 'You' : firstName(person(id)?.name || 'Someone'));
 /** Leaderboards are each person's choice: anyone who left them never appears (FamilyStore.onLeaderboards). */
 export const onLeaderboards = (id) => id === state.me?.id || (person(id) && person(id).leaderboards !== false);
-export const leagueWord = () => state.word.filter((r) => onLeaderboards(r.person_id));
-export const leagueDaily = () => state.daily.filter((r) => onLeaderboards(r.person_id));
+export const leagueWord = () => (gamesOn().includes('word') ? state.word.filter((r) => onLeaderboards(r.person_id)) : []);
+export const leagueDaily = () => state.daily.filter((r) => gamesOn().includes(r.game) && onLeaderboards(r.person_id));
 
 export const myWord = (day = state.today) => state.word.find((r) => r.person_id === state.me?.id && r.day === day);
 export const myDaily = (game, day = state.today) =>
@@ -88,35 +95,64 @@ export const myDaily = (game, day = state.today) =>
 // ---------------------------------------------------------------------------------------------
 // Loading
 
+const GROUP_KEY = 'kin.group';
+
 export async function boot() {
   try {
     const hash = new URLSearchParams(location.hash.slice(1));
     const returnedError = hash.get('error_description') || params.get('error_description');
     const user = await backend.user();
     if (!user) return set({ phase: 'signin', error: returnedError ? friendly(returnedError) : null });
-    const me = await backend.me(user);
-    if (!me) return set({ phase: 'join', user });
-    await loadFamily(user, me);
+    const groups = await backend.memberships(user);
+    if (!groups.length) return set({ phase: 'join', user, groups });
+    // The group I used last on this browser, else the one I joined most recently.
+    const active = groups.find((g) => g.family.id === local.get(GROUP_KEY)) || groups[0];
+    set({ user, groups });
+    await loadGroup(active);
+    // A family code or invite link opened while signed in: join that group too.
+    if (state.code || state.invite) set({ phase: 'join', adding: true });
   } catch (e) {
     console.error(e);
     set({ phase: 'error', error: friendly(e) });
   }
 }
 
-async function loadFamily(user, me) {
+/** Puts one group in focus: every request after this acts as my person there. */
+async function loadGroup({ me, family: { id } }) {
+  backend.setGroup(id);
+  local.set(GROUP_KEY, id);
   const today = dayKey();
-  const [{ family, people }, puzzles] = await Promise.all([backend.family(me.family_id), backend.puzzles(today)]);
-  set({ user, me, family, people, puzzles, today });
+  const [{ family, people }, puzzles] = await Promise.all([backend.family(id), backend.puzzles(today)]);
+  set({ me, family, people, puzzles, today, game: null });
   await refreshResults();
-  sessionStorage.removeItem('kin.code');
-  sessionStorage.removeItem('kin.invite');
   if (location.search && !isDemo) history.replaceState(history.state, '', location.pathname);
   set({ phase: 'ready', error: null });
+  flushUnsaved();
+}
+
+export async function switchGroup(familyId) {
+  const group = state.groups.find((g) => g.family.id === familyId);
+  if (!group || familyId === state.family?.id) return;
+  set({ phase: 'loading', tab: 'today' });
+  try { await loadGroup(group); } catch (e) {
+    console.error(e);
+    set({ phase: 'error', error: friendly(e) });
+  }
+}
+
+/** After changing a group's settings or leaving one: fetch my groups again and stay on `familyId`. */
+export async function reloadGroups(familyId = state.family?.id) {
+  const groups = await backend.memberships(state.user);
+  set({ groups });
+  const group = groups.find((g) => g.family.id === familyId) || groups[0];
+  if (group.family.id === state.family?.id) return set({ family: { ...state.family, ...group.family } });
+  set({ phase: 'loading', tab: 'today' });
+  await loadGroup(group);
 }
 
 export async function refreshResults() {
   const since = [weekStart(state.today), addDays(state.today, -13)].sort()[0];
-  const { word, daily, myWords } = await backend.results(since, state.me.id);
+  const { word, daily, myWords } = await backend.results(since, state.me.id, state.family.id);
   set({ word, daily, myWords });
 }
 
@@ -134,9 +170,27 @@ export async function refresh() {
   }
 }
 
-export async function joined() {
+/** Done with a family code or invite (joined, or turned back). */
+export function forgetInvite() {
+  sessionStorage.removeItem('kin.code');
+  sessionStorage.removeItem('kin.invite');
+  if (location.search && !isDemo) history.replaceState(history.state, '', location.pathname);
+  set({ code: '', invite: '', adding: false });
+}
+
+/** Just joined a group (`personId` is me there): open it. */
+export async function joined(personId) {
+  forgetInvite();
   set({ phase: 'loading' });
+  const groups = await backend.memberships(state.user);
+  local.set(GROUP_KEY, groups.find((g) => g.me.id === personId)?.family.id ?? groups[0]?.family.id);
   await boot();
+}
+
+/** Back from "join another group" to the one I was looking at. */
+export function cancelJoin() {
+  forgetInvite();
+  set({ phase: 'ready' });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -165,10 +219,12 @@ export function recordDaily(game, score, detail) {
   save((r) => backend.saveDaily(r), { person_id: state.me.id, day: state.today, game, family_id: state.me.family_id, score, detail }, 'daily');
 }
 
+/** Saves left over from being offline. Only the active group's: the server takes a row as me only there. */
 export async function flushUnsaved() {
-  const pending = local.get('kin.unsaved', []);
+  const all = local.get('kin.unsaved', []);
+  const pending = all.filter(({ row }) => row.family_id === state.family?.id);
   if (!pending.length) return;
-  local.set('kin.unsaved', null);
+  local.set('kin.unsaved', all.filter((x) => !pending.includes(x)));
   for (const { list, row } of pending) {
     try { await (list === 'word' ? backend.saveWord(row) : backend.saveDaily(row)); } catch {
       local.set('kin.unsaved', [...local.get('kin.unsaved', []), { list, row }]);
@@ -189,6 +245,9 @@ export function closeGame() {
   if (history.state?.game) history.back();
   else set({ game: null });
 }
+
+/** Group settings open over the tabs, like a game. */
+export const openSettings = () => openGame('settings');
 
 export function openTab(tab) {
   set({ tab, game: null });

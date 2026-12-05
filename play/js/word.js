@@ -11,8 +11,9 @@ const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const FLIP = 300; // ms between tiles turning over
 const CHEERS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'];
 
-const guessesKey = () => `word.${state.today}.${state.me.id}`;
-const hardKey = () => `word.hard.${state.today}.${state.me.id}`;
+// Per account, not per group: a half-played puzzle follows you when you switch groups.
+const guessesKey = () => `word.${state.today}.${state.user.id}`;
+const hardKey = () => `word.hard.${state.today}.${state.user.id}`;
 
 export function WordGame() {
   const s = useStore();

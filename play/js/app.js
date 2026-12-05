@@ -1,14 +1,14 @@
-// Kin-Chat's daily games on the web: sign in, join the family, then Today, League and Me.
+// Kin-Chat's daily games on the web: sign in, join a group, then Today, League and Me (and switch groups).
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import {
   wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays,
 } from './core.js';
 import {
-  state, set, useStore, boot, refresh, flushUnsaved, joined, backend, isDemo, local, person, nameOf,
-  leagueWord, leagueDaily, myWord, myDaily, openGame, openTab,
+  state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
+  person, nameOf, leagueWord, leagueDaily, myWord, myDaily, openGame, closeGame, openTab, openSettings, gamesOn, isOrganizer,
 } from './state.js';
 import { friendly } from './backend.js';
-import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown } from './ui.js';
+import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown, Sheet, useToast } from './ui.js';
 import { WordGame } from './word.js';
 import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
@@ -61,6 +61,9 @@ const GAMES = [
   { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: '16 words, 4 hidden groups' },
   { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'One number. Guess closest.' },
 ];
+/** The games this group has on, in their usual order. */
+const groupGames = () => GAMES.filter((g) => gamesOn().includes(g.id));
+const groupEmoji = (family) => family?.emoji || '👪';
 
 function SignIn() {
   const s = useStore();
@@ -98,7 +101,7 @@ function SignIn() {
 function Join() {
   const s = useStore();
   const meta = s.user?.user_metadata || {};
-  const [name, setName] = useState(meta.given_name || firstName(meta.full_name || meta.name || ''));
+  const [name, setName] = useState(s.me?.name || meta.given_name || firstName(meta.full_name || meta.name || ''));
   const [code, setCode] = useState(s.code);
   const [homes, setHomes] = useState(null);
   const [home, setHome] = useState('new');
@@ -118,25 +121,35 @@ function Join() {
 
   const run = async (action) => {
     setBusy(true); setError(null);
-    try { if ((await action()) !== false) return joined(); setError("That invite link has expired or was already used. Ask for a new one, or use the family code."); } catch (e) { setError(friendly(e)); }
+    try {
+      const personId = await action();
+      if (personId !== false) return joined(personId);
+      setError('That invite link has expired or was already used. Ask for a new one, or use the family code.');
+    } catch (e) { setError(friendly(e)); }
     setBusy(false);
   };
+  const accept = () => run(() => backend.acceptInvite(s.invite));
+  // Already signed in and in a group: an invite link joins straight away.
+  useEffect(() => { if (s.adding && s.invite) accept(); }, []);
   const signOut = async () => { await backend.signOut(); set({ phase: 'signin', user: null }); };
+  const footer = s.adding
+    ? html`<button class="btn text" onClick=${cancelJoin}>Back to ${s.family?.name || 'my group'}</button>`
+    : html`<${SignedInAs} onSignOut=${signOut} />`;
 
   if (s.invite) {
     return html`<main class="onboarding" id="main">
-      <${Brand}><p class="lead">${preview ? `Welcome, ${preview.person_name}! Your family is waiting.` : 'Welcome! Your family is waiting.'}</p></${Brand}>
+      <${Brand}><p class="lead">${preview ? `Welcome, ${preview.person_name}! ${preview.family_name} is waiting.` : 'Welcome! Your group is waiting.'}</p></${Brand}>
       <div class="signin-actions">
-        <button class="btn filled wide big" disabled=${busy} onClick=${() => run(() => backend.acceptInvite(s.invite))}>
-          ${preview ? `Join as ${preview.person_name}` : 'Join my family'}</button>
+        <button class="btn filled wide big" disabled=${busy} onClick=${accept}>
+          ${busy ? 'Joining…' : preview ? `Join as ${preview.person_name}` : 'Join the group'}</button>
         ${error && html`<p class="error" role="alert">${error}</p>`}
-        <${SignedInAs} onSignOut=${signOut} />
+        ${footer}
       </div>
     </main>`;
   }
 
   return html`<main class="onboarding join" id="main">
-    <${Brand}><p class="lead">Almost there. Tell your family who you are.</p></${Brand}>
+    <${Brand}><p class="lead">${s.adding ? 'Join another group with the code from your invite.' : 'Almost there. Tell your family who you are.'}</p></${Brand}>
     <form class="join-form" onSubmit=${(e) => { e.preventDefault(); if (!homes) return lookUp(); run(() => backend.joinWithCode(code, name, home === 'new' ? null : home, homeName || `${firstName(name)}'s`)); }}>
       <label class="field"><span>Your name</span>
         <input value=${name} onInput=${(e) => setName(e.currentTarget.value)} autocomplete="given-name" required maxlength="60" /></label>
@@ -156,7 +169,7 @@ function Join() {
         ${homes ? 'Join and play' : 'Next'}</button>
       ${error && html`<p class="error" role="alert">${error}</p>`}
     </form>
-    <${SignedInAs} onSignOut=${signOut} />
+    ${footer}
   </main>`;
 }
 
@@ -211,6 +224,7 @@ function GroupTodayBoard() {
   const word = leagueWord().filter((r) => r.day === s.today);
   const daily = leagueDaily().filter((r) => r.day === s.today);
   const ids = [...new Set([...word, ...daily].map((r) => r.person_id))];
+  const on = gamesOn();
   const iPlayed = { word: !!myWord(), groups: !!myDaily('groups'), closest: !!myDaily('closest') };
   const rows = ids.map((id) => {
     const w = word.find((r) => r.person_id === id);
@@ -232,9 +246,9 @@ function GroupTodayBoard() {
         <${Avatar} person=${person(r.id)} size=${40} />
         <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.total} ${r.total === 1 ? 'point' : 'points'} today</small></span>
         <span class="today-cells">
-          ${cell(r.w, 'Word', r.w && wordPoints(r.w), iPlayed.word, r.w && html`<${MiniGrid} grid=${r.w.grid} size=${5} />`)}
-          ${cell(r.g, 'Groups', r.g?.score, iPlayed.groups, r.g && html`<${MiniGrid} grid=${r.g.detail} kind="groups" size=${5} />`)}
-          ${cell(r.c, 'Closest', r.c?.score, iPlayed.closest, r.c && html`<span class="guess">${closestFormat(Number(r.c.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`)}
+          ${on.includes('word') && cell(r.w, 'Word', r.w && wordPoints(r.w), iPlayed.word, r.w && html`<${MiniGrid} grid=${r.w.grid} size=${5} />`)}
+          ${on.includes('groups') && cell(r.g, 'Groups', r.g?.score, iPlayed.groups, r.g && html`<${MiniGrid} grid=${r.g.detail} kind="groups" size=${5} />`)}
+          ${on.includes('closest') && cell(r.c, 'Closest', r.c?.score, iPlayed.closest, r.c && html`<span class="guess">${closestFormat(Number(r.c.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`)}
         </span>
       </li>`)}
     </ul>
@@ -244,22 +258,151 @@ function GroupTodayBoard() {
 
 function Today() {
   const s = useStore();
+  const [picking, setPicking] = useState(false);
   const date = dayDate(s.today).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const done = GAMES.filter((g) => gameState(g.id).status === 'done').length;
+  const games = groupGames();
+  const done = games.filter((g) => gameState(g.id).status === 'done').length;
   return html`<main class="tab-page" id="main">
     <header class="page-head">
-      <p class="eyebrow">${s.family?.name || 'Your family'}</p>
+      <button class="group-chip" aria-haspopup="dialog" aria-label=${`${s.family?.name}. Switch group`} onClick=${() => setPicking(true)}>
+        <span aria-hidden="true">${groupEmoji(s.family)}</span><span class="group-chip-name">${s.family?.name || 'Your group'}</span>
+        <${Icon} name="expand" size=${20} />
+      </button>
       <h1>Today</h1>
       <p class="muted">${date}</p>
     </header>
     <div class="today-summary">
-      <span class="progress-ring" style=${`--p:${done / 3}`} aria-label=${`${done} of 3 played`}><span>${done}/3</span></span>
+      <span class="progress-ring" style=${`--p:${done / games.length}`} aria-label=${`${done} of ${games.length} played`}><span>${done}/${games.length}</span></span>
       <${Countdown} label="New puzzles in" seconds=${false} />
     </div>
-    <ul class="game-cards">${GAMES.map((g) => html`<${GameCard} game=${g} key=${g.id} />`)}</ul>
+    <ul class="game-cards">${games.map((g) => html`<${GameCard} game=${g} key=${g.id} />`)}</ul>
     <${InstallCard} dismissible=${true} />
     <${GroupTodayBoard} />
+    <${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />
   </main>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Groups: the picker sheet and group settings
+
+const gamesLabel = (family) => GAMES.filter((g) => (family.games || []).includes(g.id)).map((g) => g.title).join(' · ');
+
+function GroupPicker({ open, onClose }) {
+  const s = useStore();
+  const pick = (id) => { onClose(); switchGroup(id); };
+  const then = (go) => () => { onClose(); go(); };
+  return html`<${Sheet} open=${open} onClose=${onClose} title="Your groups" done=${null}>
+    <h2 class="sheet-title">Your groups</h2>
+    <ul class="group-list">
+      ${s.groups.map(({ family }) => {
+        const active = family.id === s.family?.id;
+        return html`<li key=${family.id}>
+          <button class=${`group-row ${active ? 'active' : ''}`} aria-current=${active ? 'true' : null} onClick=${() => pick(family.id)}>
+            <span class="avatar" style="--size:44px" aria-hidden="true">${groupEmoji(family)}</span>
+            <span class="list-text"><strong>${family.name}</strong><small>${gamesLabel(family)}</small></span>
+            ${active && html`<span class="group-check"><${Icon} name="check" label="Current group" /></span>`}
+          </button>
+        </li>`;
+      })}
+    </ul>
+    <div class="menu-list">
+      <button class="menu-row" onClick=${then(() => set({ phase: 'join', adding: true }))}>
+        <${Icon} name="add" /><span>Join another group with a code</span></button>
+      <button class="menu-row" onClick=${then(openSettings)}>
+        <${Icon} name="settings" /><span>Group settings</span></button>
+    </div>
+  </${Sheet}>`;
+}
+
+const EMOJI = ['👪', '🏡', '🎓', '⚽️', '🌻', '🎲', '☕️', '🎉'];
+
+function GroupSettings() {
+  const s = useStore();
+  const f = s.family;
+  const organizer = isOrganizer();
+  const [name, setName] = useState(f.name);
+  const [emoji, setEmoji] = useState(f.emoji || '');
+  const [games, setGames] = useState(gamesOn());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const [toastView, toast] = useToast();
+  const only = s.groups.length < 2;
+  const changed = name.trim() !== f.name || emoji.trim() !== (f.emoji || '') || games.join() !== gamesOn().join();
+  const toggle = (id) => setGames(GAMES.map((g) => g.id).filter((g) => (g === id) !== games.includes(g)));
+  const organizerName = person(f.organizer_id) && firstName(person(f.organizer_id).name);
+
+  const attempt = async (work) => {
+    setBusy(true); setError(null);
+    try { await work(); } catch (e) { setError(friendly(e)); }
+    setBusy(false);
+  };
+  const save = () => attempt(async () => {
+    await backend.updateGroup(f.id, { name: name.trim(), emoji: emoji.trim(), games });
+    await reloadGroups();
+    toast('Saved');
+  });
+  const leave = () => attempt(async () => {
+    await backend.leaveGroup(f.id);
+    closeGame();
+    await reloadGroups(null);
+  });
+
+  return html`<div class="game settings-page">
+    <header class="game-bar">
+      <button class="icon-btn" onClick=${closeGame} aria-label="Back"><${Icon} name="back" /></button>
+      <div class="game-bar-title"><h1>Group settings</h1><p>${groupEmoji(f)} ${f.name}</p></div>
+      <span class="icon-btn-spacer"></span>
+    </header>
+    <main class="settings-body" id="main">
+      <section class="card" aria-labelledby="group-title">
+        <h2 id="group-title" class="card-title">Name and emoji</h2>
+        ${!organizer && html`<p class="muted small note">Only the group's organizer${organizerName ? `, ${organizerName},` : ''} can change these.</p>`}
+        <div class="group-identity">
+          <label class="field emoji-field"><span>Emoji</span>
+            <input value=${emoji} onInput=${(e) => setEmoji(e.currentTarget.value)} maxlength="16" disabled=${!organizer} /></label>
+          <label class="field"><span>Name</span>
+            <input value=${name} onInput=${(e) => setName(e.currentTarget.value)} maxlength="60" required disabled=${!organizer} /></label>
+        </div>
+        ${organizer && html`<div class="emoji-choices" role="group" aria-label="Pick an emoji">
+          ${EMOJI.map((e) => html`<button class=${`emoji-choice ${e === emoji ? 'on' : ''}`} aria-pressed=${e === emoji} onClick=${() => setEmoji(e)}>${e}</button>`)}
+        </div>`}
+      </section>
+      <section class="card" aria-labelledby="games-title">
+        <h2 id="games-title" class="card-title">Daily games</h2>
+        <p class="muted small note">A game that's off leaves this group's Today and League. Keep at least one on.</p>
+        <div class="game-toggles">
+          ${GAMES.map((g) => {
+            const on = games.includes(g.id);
+            return html`<label class=${`switch-row g-${g.id}`} key=${g.id}>
+              <span class="game-icon small"><${Icon} name=${g.icon} size=${18} /></span>
+              <span><strong>${g.title}</strong><small>${g.pitch}</small></span>
+              <input type="checkbox" role="switch" class="switch" checked=${on} onChange=${() => toggle(g.id)}
+                disabled=${!organizer || (on && games.length === 1)} />
+            </label>`;
+          })}
+        </div>
+      </section>
+      ${organizer && html`<button class="btn filled wide" disabled=${busy || !changed || !name.trim()} onClick=${save}>Save changes</button>`}
+      ${error && html`<p class="error" role="alert">${error}</p>`}
+      <section class="card" aria-labelledby="leave-title">
+        <h2 id="leave-title" class="card-title">Leave group</h2>
+        <p class="muted small">${only
+          ? "This is your only group, so you can't leave it. To leave Kin-Chat altogether, delete your account in the app."
+          : "You'll leave its league, and your results there go with you. You can join again with the group's code."}</p>
+        <button class="btn outlined danger-outline" disabled=${only || busy} onClick=${() => setLeaving(true)}>
+          <${Icon} name="logout" size=${18} /> Leave ${f.name}</button>
+        ${leaving && html`<div class="confirm" role="alertdialog" aria-labelledby="leave-confirm-title">
+          <h3 id="leave-confirm-title">Leave ${f.name}?</h3>
+          <div class="button-row start">
+            <button class="btn filled danger" disabled=${busy} onClick=${leave}>Leave group</button>
+            <button class="btn text" onClick=${() => setLeaving(false)}>Cancel</button>
+          </div>
+        </div>`}
+      </section>
+    </main>
+    ${toastView}
+  </div>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,7 +413,7 @@ function League() {
   const rows = standings(leagueWord(), leagueDaily(), s.today);
   const start = weekStart(s.today);
   const fmt = (k) => dayDate(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const perGame = GAMES.map((g) => {
+  const perGame = groupGames().map((g) => {
     const list = g.id === 'word'
       ? leagueWord().filter((r) => r.day === s.today).map((r) => ({ id: r.person_id, points: wordPoints(r) }))
       : leagueDaily().filter((r) => r.day === s.today && r.game === g.id).map((r) => ({ id: r.person_id, points: r.score }));
@@ -279,7 +422,7 @@ function League() {
   const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
   return html`<main class="tab-page" id="main">
     <header class="page-head">
-      <p class="eyebrow">${fmt(start)} – ${fmt(addDays(start, 6))}</p>
+      <p class="eyebrow">${groupEmoji(s.family)} ${s.family?.name} · ${fmt(start)} – ${fmt(addDays(start, 6))}</p>
       <h1>League</h1>
       <p class="muted">Every game counts, up to 6 points each a day. A new week starts Monday.</p>
     </header>
@@ -400,6 +543,7 @@ function App() {
   if (s.phase === 'error') return html`<main class="onboarding" id="main"><${Brand}><p class="error" role="alert">${s.error}</p></${Brand}>
     <button class="btn filled" onClick=${() => { set({ phase: 'loading' }); boot(); }}>Try again</button></main>`;
 
+  if (s.game === 'settings') return html`<${GroupSettings} key=${s.family.id} />`;
   const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame };
   if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} />`;
   const Page = { today: Today, league: League, me: Me }[s.tab];

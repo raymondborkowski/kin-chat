@@ -9,7 +9,7 @@ import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily, n
 import { GameBar, Icon, Avatar, useToast, Countdown, Sheet, shareText, vibrate, useKeys } from './ui.js';
 import { GroupToday } from './word.js';
 
-const typedKey = () => `closest.${state.today}.${state.me.id}`;
+const typedKey = () => `closest.${state.today}.${state.user.id}`;
 export const closestTyped = () => local.get(typedKey(), '');
 
 export const CATEGORY_HUES = {

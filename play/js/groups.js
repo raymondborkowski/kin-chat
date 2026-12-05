@@ -6,7 +6,7 @@ import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily } 
 import { GameBar, Icon, MiniGrid, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate } from './ui.js';
 import { GroupToday } from './word.js';
 
-const key = () => `groups.${state.today}.${state.me.id}`;
+const key = () => `groups.${state.today}.${state.user.id}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, reducedMotion() ? Math.min(ms, 250) : ms));
 
 /** The progress saved on this device, if it belongs to today's puzzle. */
