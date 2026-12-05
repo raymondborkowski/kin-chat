@@ -15,6 +15,7 @@ import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
 import { EXTRA_GAMES } from './games/registry.js';
 import { PLAYS } from './plays/registry.js';
+import { Chat, ChatTabIcon, chatTabLabel, BlockedPeople, useChatSync } from './chat.js';
 
 // ---------------------------------------------------------------------------------------------
 // Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
@@ -914,6 +915,7 @@ function Me() {
       </ol>
     </section>
     <${InstallCard} />
+    <${BlockedPeople} />
     <section class="card account" aria-labelledby="account-title">
       <h2 id="account-title" class="card-title">Account</h2>
       <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in with Google as ${s.user?.email || 'you'}.`}</p>
@@ -939,6 +941,7 @@ function Me() {
 
 const TABS = [
   { id: 'today', label: 'Today', icon: 'home' },
+  { id: 'chat', label: 'Chat', Glyph: ChatTabIcon, a11y: chatTabLabel },
   { id: 'league', label: 'League', icon: 'trophy' },
   { id: 'me', label: 'Me', icon: 'person' },
 ];
@@ -947,14 +950,15 @@ function NavBar() {
   const s = useStore();
   return html`<nav class="nav-bar" aria-label="Main">
     ${TABS.map((t) => html`<button class=${`nav-item ${s.tab === t.id ? 'active' : ''}`} aria-current=${s.tab === t.id ? 'page' : null}
-        onClick=${() => openTab(t.id)}>
-      <span class="nav-indicator"><${Icon} name=${t.icon} /></span><span class="nav-label">${t.label}</span>
+        aria-label=${t.a11y ? t.a11y() : null} onClick=${() => openTab(t.id)}>
+      <span class="nav-indicator">${t.Glyph ? html`<${t.Glyph} />` : html`<${Icon} name=${t.icon} />`}</span><span class="nav-label">${t.label}</span>
     </button>`)}
   </nav>`;
 }
 
 function App() {
   const s = useStore();
+  useChatSync();
   useEffect(() => {
     const again = () => { if (document.visibilityState === 'visible') { refresh(); flushUnsaved(); } };
     document.addEventListener('visibilitychange', again);
@@ -973,7 +977,7 @@ function App() {
   const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame, ...Object.fromEntries(EXTRA_GAMES.map((x) => [x.id, x.Game])) };
   // Someone's game and a person's page open over a game's results too.
   if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${PersonSheet} /><${TheirGameSheet} />`;
-  const Page = { today: Today, league: League, me: Me }[s.tab];
+  const Page = { today: Today, chat: Chat, league: League, me: Me }[s.tab];
   return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
     <${PersonSheet} /><${TheirGameSheet} /><${InviteSheet} /></div>`;
 }

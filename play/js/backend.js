@@ -48,6 +48,9 @@ function must({ data, error }) {
 export const live = {
   demo: false,
 
+  /** The supabase-js client for the group in focus, for the chat (js/chatStore.js). Replaced on a group switch. */
+  client() { return supabase(); },
+
   /** Points every later request at one group (or none). */
   setGroup(id) {
     if (id === group) return;

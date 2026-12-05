@@ -139,10 +139,11 @@ async function loadGroup({ me, family: { id } }) {
   flushUnsaved();
 }
 
-export async function switchGroup(familyId) {
+/** `tab`: where to land once it's loaded (the Chat tab opens another group's chat this way). */
+export async function switchGroup(familyId, { tab = 'today' } = {}) {
   const group = state.groups.find((g) => g.family.id === familyId);
   if (!group || familyId === state.family?.id) return;
-  set({ phase: 'loading', tab: 'today' });
+  set({ phase: 'loading', tab });
   try { await loadGroup(group); } catch (e) {
     console.error(e);
     set({ phase: 'error', error: friendly(e) });
