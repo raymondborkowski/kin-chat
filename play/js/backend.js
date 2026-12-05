@@ -189,4 +189,16 @@ export const live = {
     const sb = await supabase();
     must(await sb.from('daily_results').upsert(row, { onConflict: 'person_id,day,game', ignoreDuplicates: true }));
   },
+
+  /** Alerts on for this browser (a PushSubscription), in every group I'm in. */
+  async registerWebPush(subscription) {
+    const sb = await supabase();
+    const { endpoint, keys } = subscription.toJSON();
+    must(await sb.rpc('register_web_push', { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth }));
+  },
+
+  async unregisterWebPush(endpoint) {
+    const sb = await supabase();
+    must(await sb.rpc('unregister_web_push', { p_endpoint: endpoint }));
+  },
 };

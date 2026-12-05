@@ -7,5 +7,9 @@ export const SUPABASE_KEY = 'sb_publishable_NJQBgoPu4n-oTV1gOXBLzA_wOvPRi_B';
 export const PRODUCTION_URL = 'https://raymondborkowski.github.io/kin-chat/play/';
 export const REDIRECT_BASE = location.hostname.endsWith('github.io') ? PRODUCTION_URL : location.origin + location.pathname;
 
+/** Web Push (alerts): the server's VAPID public key, printed by scripts/web_push_keys.sh in the Kin repo.
+    Empty means alerts aren't offered yet (the demo still shows them). Public: safe to ship. */
+export const WEB_PUSH_PUBLIC_KEY = '';
+
 /** Where iPhone users get the app. */
 export const GET_APP_URL = 'https://testflight.apple.com/join/9fxE4G1s';

@@ -15,6 +15,8 @@ import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
 import { EXTRA_GAMES } from './games/registry.js';
 import { PLAYS } from './plays/registry.js';
+// Alerts (Web Push): the Me switch, Today's one-time card, and opening what an alert was about.
+import { AlertsCard, AlertsNudge, forgetAlerts, followPendingLink } from './push.js';
 
 // ---------------------------------------------------------------------------------------------
 // Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
@@ -575,6 +577,7 @@ function Today() {
     <${InstallOffer} />
     <${ProgressRow} plan=${plan} />
     ${next ? html`<${UpNext} game=${next.game} st=${next.state} key=${next.game.id} />` : plan.length > 0 && html`<${AllDone} plan=${plan} />`}
+    <${AlertsNudge} played=${plan.some((g) => g.state.status === 'done')} />
     ${rest.length > 0 && html`<section aria-labelledby="games-title">
       <h2 id="games-title" class="section-title">${next ? 'Also today' : "Today's games"}</h2>
       <ul class="game-rows card flush">${rest.map((g) => html`<${GameRow} game=${g.game} st=${g.state} key=${g.game.id} />`)}</ul>
@@ -887,6 +890,7 @@ function Me() {
   const week = standings(s.word, s.daily, s.today).find((r) => r.person_id === s.me.id);
   const maxDist = Math.max(1, ...stats.dist);
   const signOut = async () => {
+    await forgetAlerts();
     await backend.signOut();
     location.href = location.pathname + (isDemo ? '?demo=1' : '');
   };
@@ -914,6 +918,7 @@ function Me() {
       </ol>
     </section>
     <${InstallCard} />
+    <${AlertsCard} />
     <section class="card account" aria-labelledby="account-title">
       <h2 id="account-title" class="card-title">Account</h2>
       <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in with Google as ${s.user?.email || 'you'}.`}</p>
@@ -962,6 +967,7 @@ function App() {
     addEventListener('online', again);
     return () => { document.removeEventListener('visibilitychange', again); removeEventListener('focus', again); removeEventListener('online', again); };
   }, []);
+  useEffect(() => { if (s.phase === 'ready') followPendingLink(); }, [s.phase]);
 
   if (s.phase === 'loading') return html`<div class="splash" aria-busy="true"><img src="icons/icon-192.png" alt="Kin-Chat" width="72" height="72" /><span class="spinner" aria-hidden="true"></span></div>`;
   if (s.phase === 'signin') return html`<${SignIn} />`;
