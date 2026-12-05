@@ -42,7 +42,7 @@ export function ClosestGame() {
   const lock = () => {
     const value = Number(live.current) > 0 ? Number(live.current) : null;
     if (!value || myDaily('closest')) return;
-    recordDaily('closest', closestPoints(value, q), closestDetail(value));
+    recordDaily('closest', closestPoints(value, q), closestDetail(value), { guess: value });
     local.set(typedKey(), null);
     vibrate([10, 60, 10]);
   };
@@ -109,7 +109,7 @@ function Reveal({ q, number, mine, toast }) {
       <p class=${`points-pill closest ${mine.score ? '' : 'zero'}`}>+${mine.score} ${mine.score === 1 ? 'point' : 'points'} this week</p>
     </section>
     <section class="card fact"><${Icon} name="bulb" /><p><span class="sr-only">Fun fact: </span>${q.fact}</p></section>
-    <${GroupToday} title="The group today" rows=${entries.map((e) => ({
+    <${GroupToday} title="The group today" game="closest" rows=${entries.map((e) => ({
       id: e.id, crown: entries.length > 1 && e.miss === best,
       line: `${closestFormat(e.guess, q)} · ${closestDistance(e.guess, q).replace('Off by ', 'off ')}`,
       trailing: html`<strong class=${`plus ${e.points ? '' : 'zero'}`}>+${e.points}</strong>`,

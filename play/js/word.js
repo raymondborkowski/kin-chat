@@ -1,7 +1,7 @@
 // Daily Word: the same five-letter word for everyone, six tries. Rules from Kin/WordGame.swift.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { marks, hardModeProblem, wordGrid, wordPoints, wordScore, wordShareText, wordStats, weekday, ordinal } from './core.js';
-import { state, useStore, local, myWord, recordWord, closeGame, leagueWord, nameOf, person } from './state.js';
+import { state, useStore, local, myWord, recordWord, closeGame, leagueWord, nameOf, person, openTheirGame } from './state.js';
 import { GameBar, Icon, Avatar, MiniGrid, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate, useKeys } from './ui.js';
 
 let validWords;
@@ -81,7 +81,7 @@ export function WordGame() {
       const solved = next[row] === answer;
       if (!solved && next.length < 6) return;
       if (solved) { setWon(true); vibrate([10, 60, 10]); toast(CHEERS[row]); } else { vibrate([40, 60, 40]); toast(answer, 2400); }
-      recordWord({ guesses: next.length, solved, grid: wordGrid(next, answer) });
+      recordWord({ guesses: next.length, solved, grid: wordGrid(next, answer), play: { guesses: next, hard: local.get(hardKey(), false) } });
       setTimeout(() => setShowResults(true), quick ? 900 : 1700);
     }, done);
   };
@@ -187,21 +187,36 @@ function WordResults({ answer, number, toast }) {
       <button class="btn filled wide" onClick=${share}><${Icon} name="share" size=${20} /> Share</button>
     </section>
     <${Countdown} label="Next word in" />
-    <${GroupToday} title="Your group today" rows=${today.map((r) => ({
+    <${GroupToday} title="Your group today" game="word" rows=${today.map((r) => ({
       id: r.person_id, line: r.solved ? `Solved in ${r.guesses}` : 'Played',
       trailing: html`<${MiniGrid} grid=${r.grid} size=${7} />`,
     }))} />
   </div>`;
 }
 
-export function GroupToday({ title, rows, empty = "Nobody else has played yet. You're first." }) {
+/** From a game's results, someone's game today. The "their game" sheet lives on the tabs, so the game closes
+    first and the sheet opens over Today. */
+/** Someone's game, over this game's results (the sheet opens on top; the game stays open). */
+export function openTheirGameFromResults(personId, game) {
+  openTheirGame(personId, game, state.today);
+}
+
+/** Everyone who's played today. With `game`, other people's rows open their game. */
+export function GroupToday({ title, rows, game, empty = "Nobody else has played yet. You're first." }) {
+  const opens = (row) => game && row.id !== state.me.id;
+  const open = (row) => openTheirGameFromResults(row.id, game);
   return html`<section class="card group-today" aria-labelledby="group-today-title">
     <h2 id="group-today-title" class="card-title">${title}</h2>
     ${rows.length ? html`<ul class="list">
-      ${rows.map((row) => html`<li class=${`list-row ${row.id === state.me.id ? 'me' : ''}`} key=${row.id}>
+      ${rows.map((row) => html`<li class=${`list-row ${row.id === state.me.id ? 'me' : ''} ${opens(row) ? 'pa-open' : ''}`} key=${row.id}
+          role=${opens(row) ? 'button' : null} tabindex=${opens(row) ? 0 : null}
+          aria-label=${opens(row) ? `${nameOf(row.id)}: ${row.line}. Shows their game` : null}
+          onClick=${opens(row) ? () => open(row) : null}
+          onKeyDown=${opens(row) ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(row)) : null}>
         <${Avatar} person=${person(row.id)} size=${36} />
         <span class="list-text"><strong>${nameOf(row.id)}${row.crown ? ' 👑' : ''}</strong><small>${row.line}</small></span>
         <span class="list-trailing">${row.trailing}</span>
+        ${opens(row) && html`<span class="pa-chevron" aria-hidden="true">›</span>`}
       </li>`)}
     </ul>` : html`<p class="muted">${empty}</p>`}
   </section>`;

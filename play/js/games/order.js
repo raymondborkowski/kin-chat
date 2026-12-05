@@ -2,7 +2,7 @@
 // each day. Drag them into place, then submit once. A point for each in its right place; all five is 6.
 // Rules and copy from Kin/OrderGame.swift and Kin/OrderResults.swift.
 import { html, useState, useRef, useEffect } from '../../vendor/preact-htm.js';
-import { state, useStore, myDaily, recordDaily, closeGame } from '../state.js';
+import { state, useStore, myDaily, recordDaily, closeGame, playOf } from '../state.js';
 import { Icon, useToast, vibrate, reducedMotion } from '../ui.js';
 import {
   RIGHT, useStyles, loadProgress, saveProgress, countOf, Chip, TrioBar, Headline, ShareCard, NextPuzzle,
@@ -65,7 +65,7 @@ function OrderGame() {
   const submit = () => {
     if (checking || myDaily('order') || !p.moved) return;
     saveProgress('order', p);
-    recordDaily('order', score(p.order), marks(p.order));
+    recordDaily('order', score(p.order), marks(p.order), { order: p.order });
     setChecking(true);
     const right = inPlace(p.order);
     vibrate(right === 5 ? [10, 60, 10] : 20);
@@ -78,7 +78,7 @@ function OrderGame() {
 
   if (showResults && myDaily('order')) {
     return html`<div class="game trio-game g-order">${bar}
-      <${OrderResults} puzzle=${puzzle} row=${myDaily('order')} mine=${loadProgress('order')?.order} toast=${toast} />
+      <${OrderResults} puzzle=${puzzle} row=${myDaily('order')} mine=${loadProgress('order')?.order || playOf(myDaily('order'))?.order} toast=${toast} />
       ${toastView}${helpSheet}</div>`;
   }
 
