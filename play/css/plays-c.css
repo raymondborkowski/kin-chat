@@ -1,0 +1,70 @@
+/* Someone's game, for Rare Find, Twelve, Hot & Cold and Zoom Out (js/plays/rare.js, twelve.js, hotcold.js,
+   zoom.js), and the tappable rows in those games' "The group today" lists. */
+
+/* A row that opens someone's game. */
+.list-row.pc-tap { cursor: pointer; position: relative; padding-right: 26px; }
+.list-row.pc-tap::after {
+  content: '›'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 22px; line-height: 1; color: var(--outline);
+}
+.list-row.pc-tap:hover { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+.list-row.pc-tap:active { background: color-mix(in srgb, var(--on-surface) 9%, transparent); }
+.list-row.pc-tap:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* Shared bits */
+.pc-kicker { font-size: 14px; font-weight: 600; color: var(--on-surface-variant); }
+.pc-none { font-weight: 600; color: var(--on-surface-variant); }
+.pc-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 10px; border-radius: 14px;
+  font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--surface-highest); color: var(--on-surface);
+}
+.pc-chip.right { background: rgb(51 179 112); color: #fff; font-weight: 700; }
+.pc-num { width: 22px; flex: none; text-align: center; font-size: 12px; font-weight: 800; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+
+/* Rare Find */
+.pc-rare { display: flex; flex-direction: column; gap: 10px; }
+.pc-rare .gem-row { min-height: 52px; }
+.pc-misses { display: flex; flex-direction: column; gap: 6px; }
+.pc-misses p { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Twelve */
+.pc-twelve { --right: #4DBD73; --wrong: #F06B66; display: flex; flex-direction: column; gap: 10px; }
+.pc-twelve-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
+.pc-twelve-head .twelve-dots { justify-content: flex-start; }
+.pc-twelve-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.pc-twelve-list li { display: flex; gap: 10px; align-items: flex-start; }
+.pc-twelve-list li > div { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.pc-twelve-list strong { font-weight: 600; }
+.pc-said { color: #C2453F; }
+@media (prefers-color-scheme: dark) { .pc-said { color: var(--wrong); } }
+.pc-more { align-self: flex-start; min-height: 36px; padding: 0 4px; color: var(--game, var(--primary)); }
+
+/* Hot & Cold */
+.pc-hotcold { display: flex; flex-direction: column; gap: 10px; }
+.pc-hc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; }
+.pc-hc-head > span:first-child { display: flex; flex-direction: column; }
+.pc-hc-head strong { font: 800 18px/1.2 var(--font-display); }
+.pc-marks { font-size: 20px; letter-spacing: 2px; }
+.pc-hotcold .hc-map { border-radius: 18px; }
+.pc-hc-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.pc-hc-list li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 0; border-top: 1px solid var(--outline-variant); }
+.pc-hc-list li:first-child { border-top: 0; }
+.pc-hc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pc-hc-name strong { font-weight: 600; font-size: 15px; }
+.pc-hc-name small { display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Zoom Out */
+.pc-zoom { display: flex; flex-direction: column; gap: 12px; }
+.pc-zoom-head { display: flex; align-items: center; gap: 12px; }
+.pc-zoom-head > span:last-child { display: flex; flex-direction: column; }
+.pc-zoom-head strong { font: 800 18px/1.2 var(--font-display); }
+.pc-zoom-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-zoom-steps li { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pc-zoom-steps li > span:last-child { min-width: 0; }
+.pc-zoom-n { width: 50px; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-zoom-thumb { flex: none; width: 46px; display: block; }
+.pc-zoom-thumb.big { width: 64px; }
+.pc-zoom-thumb .zoom-frame { width: 100%; border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 10%, transparent); }
+.pc-zoom-thumb .zoom-frame img { transition: none; }
+.pc-zoom-thumb.big .zoom-frame { border-radius: 12px; }

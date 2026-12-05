@@ -89,6 +89,91 @@ function seedResults(today, days, people, salt) {
   return { word, daily };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Rare Find, Twelve, Hot & Cold and Zoom Out: the pretend family's games, with plays (how they played)
+// in the same JSON the games save (Kin/PlayRare.swift, PlayTwelve.swift, PlayHotCold.swift, PlayZoom.swift).
+
+let hotColdAtlas;
+const squash = (t) => String(t).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const RARE_MISSES = ['Brownie', 'Cupcake', 'Mount Doom', 'Big Hill', 'Brunch', 'Toast crumbs', 'Granola bar', 'Fudge'];
+const ZOOM_MISSES = { animal: ['Bear', 'Wombat', 'Sloth'], landmark: ['Cathedral', 'Castle', 'Temple'], food: ['Mango', 'Papaya', 'Durian'], object: ['Lamp', 'Vase', 'Clock'] };
+const WARMTH_EMOJI = ['🧊', '❄️', '🌊', '🌤️', '☀️', '🌶️', '🔥', '🎯'];
+
+function rarePlayRow(puzzle, r) {
+  const n = puzzle.answers.length;
+  const gems = [...new Set(Array.from({ length: 1 + Math.floor(r() * 3) }, () => Math.floor(r() ** 1.6 * n)))];
+  const misses = RARE_MISSES.filter((m) => !puzzle.answers.some((a) => a.keys.includes(squash(m))) && r() < 0.3).slice(0, 3);
+  return { game: 'rare', score: Math.max(...gems.map((i) => puzzle.answers[i].points)), detail: gems.join(','), play: { misses } };
+}
+
+function twelvePlayRow(puzzle, r) {
+  const picks = puzzle.questions.map((q) => {
+    if (r() < [0, 0.88, 0.68, 0.45][q.difficulty]) return q.answer;
+    return (q.answer + 1 + Math.floor(r() * 3)) % q.options.length;
+  });
+  const right = picks.filter((x, i) => x === puzzle.questions[i].answer).length;
+  return { game: 'twelve', score: Math.min(6, Math.floor(right / 2)), detail: picks.map((x, i) => (x === puzzle.questions[i].answer ? '1' : '0')).join(''), play: { picks } };
+}
+
+function hotColdPlayRow(puzzle, r) {
+  const t = puzzle.target;
+  const rad = (d) => (d * Math.PI) / 180;
+  const km = (a) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin(rad(t.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(t.lat)) * Math.sin(rad(t.lon - a.lon) / 2) ** 2));
+  const near = (a) => (hotColdAtlas.borders[a.name] || []).includes(t.name) || (hotColdAtlas.borders[t.name] || []).includes(a.name);
+  const warmth = (a) => {
+    const d = km(a);
+    const w = d < 700 ? 6 : d < 1500 ? 5 : d < 3000 ? 4 : d < 5000 ? 3 : d < 8000 ? 2 : d < 12000 ? 1 : 0;
+    return near(a) ? Math.max(w, 5) : w;
+  };
+  // Closing in: a few countries, each nearer than the last, then the find (or a give-up).
+  const pool = hotColdAtlas.countries.filter((c) => c.name !== t.name).sort((a, b) => km(b) - km(a));
+  const found = r() > 0.12;
+  const count = found ? 2 + Math.floor(r() * 6) : 10;
+  const guesses = Array.from({ length: count }, (_, k) => pool[Math.min(pool.length - 1, Math.floor(((k + r()) / count) * pool.length))]);
+  const names = [...new Set(guesses.map((c) => c.name))];
+  const marks = names.map((n) => WARMTH_EMOJI[warmth(hotColdAtlas.countries.find((c) => c.name === n))]);
+  if (found) { names.push(t.name); marks.push('🎯'); }
+  const n = names.length;
+  const score = !found ? 0 : n <= 3 ? 6 : Math.max(1, 6 - Math.floor((n - 2) / 2));
+  return { game: 'hotcold', score, detail: marks.join('') + (found ? '' : '🏳️'), play: { guesses: names, gaveUp: !found } };
+}
+
+function zoomPlayRow(puzzle, r) {
+  const last = (puzzle.scales || [0, 0, 0, 0, 0, 0]).length - 1;
+  const solved = r() > 0.1;
+  const at = solved ? Math.min(last, Math.floor(r() * r() * (last + 1))) : last;
+  const wrong = (ZOOM_MISSES[puzzle.category] || ZOOM_MISSES.object).filter((w) => squash(w) !== squash(puzzle.answer));
+  const marks = [], guesses = [];
+  for (let step = 0; step <= at; step++) {
+    if (step === at && solved) { marks.push('✅'); guesses.push({ text: puzzle.answer.toLowerCase(), step }); break; }
+    if (r() < 0.55 && wrong.length) { marks.push('❌'); guesses.push({ text: wrong.shift(), step }); } else marks.push('🔍');
+  }
+  return { game: 'zoom', score: solved ? Math.max(1, 6 - at) : 0, detail: marks.join(''), play: { guesses } };
+}
+
+/** The four games for everyone but me, the last week; plays are JSON strings, as the server returns them. */
+async function seedPlaysC(today, days, people, salt) {
+  hotColdAtlas ??= await fetch(new URL('../data/hotcold.json', import.meta.url)).then((r) => r.json()).catch(() => null);
+  const daily = [];
+  for (let back = 0; back < 7; back++) {
+    const day = addDays(today, -back);
+    const entry = days.find((d) => d.day === day) || days[0];
+    people.forEach((p, i) => {
+      if (i === 0 || (back === 0 && ![1, 2, 3].includes(i))) return;
+      const r = rng(back * 131 + i * 17 + 5 + salt);
+      if (back > 0 && r() < 0.3) return;
+      const rows = [
+        entry.rare && rarePlayRow(entry.rare, r),
+        entry.twelve && twelvePlayRow(entry.twelve, r),
+        entry.hotcold && hotColdAtlas && hotColdPlayRow(entry.hotcold, r),
+        entry.zoom && zoomPlayRow(entry.zoom, r),
+      ].filter(Boolean);
+      for (const row of rows) daily.push({ ...row, person_id: p.id, day, play: JSON.stringify(row.play) });
+    });
+  }
+  return daily;
+}
+
 /** A group with any changes made in its settings on this device. */
 const groupOf = (id) => {
   const g = GROUPS.find((x) => x.family.id === id);
@@ -153,6 +238,7 @@ export const demo = {
     const today = dayKey();
     const g = groupOf(familyId);
     const others = seedResults(today, days, g.people, GROUPS.findIndex((x) => x.family.id === familyId) * 1000);
+    others.daily.push(...await seedPlaysC(today, days, g.people, GROUPS.findIndex((x) => x.family.id === familyId) * 1000));
     const past = seedResults(today, days, GROUPS[0].people, 0); // my own days before today, played once
     const mine = load().mine || { word: [], daily: [] };
     const isMe = (r) => r.person_id === ME_IDS[0];
