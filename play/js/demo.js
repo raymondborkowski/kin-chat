@@ -143,7 +143,7 @@ export const demo = {
   async puzzles(day) {
     const days = await puzzlesFile();
     const entry = days.find((d) => d.day === day) || days[0];
-    const { day: _, ...games } = entry;
+    const { day: _, ...games } = entry; // every game the file has, the optional ones included
     return games;
   },
 
