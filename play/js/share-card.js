@@ -11,7 +11,7 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { state } from './state.js';
 import { Icon } from './ui.js';
 
-const WIDTH = 360, PAD = 30, GAP = 22, SCALE = 3;
+const WIDTH = 360, PAD = 30, GAP = 22, SCALE = 2;
 const INK = '#211A17', CREAM = '#FFF5E8';
 const ROUNDED = 'ui-rounded, "SF Pro Rounded", "Google Sans", Roboto, system-ui, sans-serif';
 export const font = (size, weight = 800) => `${weight} ${size}px ${ROUNDED}`;
@@ -194,17 +194,23 @@ function footer(card, code) {
       text(ctx, card.footer || 'Kin-Chat · Daily', x + w / 2, y + 14, { size: 14, weight: 700, opacity: 0.6, align: 'center' });
       if (!code) return;
       const lead = 'Join us with code ';
+      const mono = '800 13px ui-monospace, Menlo, "Roboto Mono", monospace';
+      // Measure and draw in one state, with no letter spacing left over from the kicker.
       ctx.save();
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
       ctx.font = font(13, 600);
       const a = ctx.measureText(lead).width;
-      ctx.font = `800 13px ui-monospace, Menlo, "Roboto Mono", monospace`;
+      ctx.font = mono;
       const b = ctx.measureText(code).width;
-      ctx.restore();
       const left = x + (w - a - b) / 2;
-      text(ctx, lead, left, y + 18 + 18, { size: 13, weight: 600, opacity: 0.85 });
-      ctx.save();
-      ctx.font = `800 13px ui-monospace, Menlo, "Roboto Mono", monospace`;
-      ctx.textAlign = 'left';
+      ctx.font = font(13, 600);
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = CREAM;
+      ctx.fillText(lead, left, y + 18 + 18);
+      ctx.globalAlpha = 1;
+      ctx.font = mono;
       ctx.fillStyle = COLORS.accent;
       ctx.fillText(code, left + a, y + 18 + 18);
       ctx.restore();
