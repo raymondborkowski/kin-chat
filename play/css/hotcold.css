@@ -1,13 +1,18 @@
-/* Hot & Cold (js/games/hotcold.js). Warmth colors come in as --c. */
+/* Hot & Cold (js/games/hotcold.js). Warmth colors come in as --c. The map's lines stay hairline at any zoom. */
 
 .hc-map {
   position: relative; border-radius: 26px; overflow: hidden;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 8%, transparent);
 }
-.hc-map svg { display: block; width: 100%; height: 100%; }
-.hc-map .sea { fill: color-mix(in srgb, #5AA0D8 16%, var(--surface-container)); }
-.hc-map .graticule line { stroke: color-mix(in srgb, var(--on-surface) 9%, transparent); }
-.hc-map .land circle { fill: color-mix(in srgb, var(--on-surface) 22%, transparent); }
+.hc-map svg { display: block; width: 100%; height: 100%; background: var(--surface-container); }
+.hc-map path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hc-map .sea { fill: color-mix(in srgb, #5AA0D8 18%, var(--surface-container)); stroke: color-mix(in srgb, var(--on-surface) 14%, transparent); stroke-width: 1; }
+.hc-map .graticule { fill: none; stroke: color-mix(in srgb, var(--on-surface) 8%, transparent); stroke-width: .6; }
+.hc-map .land path { fill: color-mix(in srgb, var(--on-surface) 15%, var(--surface)); stroke: var(--surface); stroke-width: .6; }
+@media (prefers-color-scheme: dark) { .hc-map .land path { fill: color-mix(in srgb, var(--on-surface) 30%, var(--surface)); } }
+.hc-map .small circle { fill: color-mix(in srgb, var(--on-surface) 30%, transparent); }
+.hc-map .guessed path { fill: var(--c); stroke: color-mix(in srgb, var(--c) 55%, #000); stroke-width: .8; }
+.hc-map .guessed path.found { stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c) 80%, transparent)); }
 .hc-map .pin .dot { fill: var(--c); stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .3)); }
 .hc-map .pin.latest .dot { stroke-width: 3; }
 .hc-map .pin .ring { fill: none; stroke: var(--c); stroke-width: 3; transform-origin: 0 0; animation: hc-pulse 1.4s ease-out infinite; }

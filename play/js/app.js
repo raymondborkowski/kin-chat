@@ -15,6 +15,7 @@ import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
 import { EXTRA_GAMES } from './games/registry.js';
 import { PLAYS } from './plays/registry.js';
+import { LeagueShare } from './league-share.js';
 
 // ---------------------------------------------------------------------------------------------
 // Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
@@ -744,6 +745,7 @@ function League() {
           <span class="list-trailing big-points">${r.points}<small>pts</small></span>
         </li>`)}
       </ol>
+      <${LeagueShare} rows=${rows} />
     </section>
     <h2 class="section-title">Today</h2>
     <div class="per-game">
