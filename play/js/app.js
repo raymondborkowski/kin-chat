@@ -12,6 +12,7 @@ import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown, Sheet, useToast } from '
 import { WordGame } from './word.js';
 import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
+import { EXTRA_GAMES } from './games/registry.js';
 
 // ---------------------------------------------------------------------------------------------
 // Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
@@ -56,11 +57,17 @@ function Brand({ children }) {
   </div>`;
 }
 
-const GAMES = [
-  { id: 'word', title: 'Daily Word', icon: 'word', pitch: 'Five letters, six tries' },
-  { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: '16 words, 4 hidden groups' },
-  { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'One number. Guess closest.' },
+const BASE_GAMES = [
+  { id: 'word', title: 'Daily Word', icon: 'word', pitch: 'Five letters, six tries', short: 'Word' },
+  { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: '16 words, 4 hidden groups', short: 'Groups' },
+  { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'One number. Guess closest.', short: 'Closest' },
 ];
+const GAMES = [...BASE_GAMES, ...EXTRA_GAMES];
+const extra = (id) => EXTRA_GAMES.find((g) => g.id === id);
+/** A game's tile icon: one of ours, or the emoji an optional game brings. */
+const GameIcon = ({ game, size }) => (game.emoji
+  ? html`<span class="emoji-icon" aria-hidden="true" style=${size ? `font-size:${size}px` : ''}>${game.emoji}</span>`
+  : html`<${Icon} name=${game.icon} size=${size} />`);
 /** The games this group has on, in their usual order. */
 const groupGames = () => GAMES.filter((g) => gamesOn().includes(g.id));
 const groupEmoji = (family) => family?.emoji || '👪';
@@ -83,7 +90,7 @@ function SignIn() {
         : html`<p class="lead">${s.code ? "You're invited to your family's daily puzzles." : 'Three little puzzles a day, with your family.'}</p>`}
     </${Brand}>
     <ul class="game-preview" aria-label="Today's games">
-      ${GAMES.map((g) => html`<li class=${`g-${g.id}`}><span class="game-icon"><${Icon} name=${g.icon} /></span>
+      ${BASE_GAMES.map((g) => html`<li class=${`g-${g.id}`}><span class="game-icon"><${Icon} name=${g.icon} /></span>
         <strong>${g.title}</strong><small>${g.pitch}</small></li>`)}
     </ul>
     <div class="signin-actions">
@@ -188,6 +195,12 @@ function gameState(id) {
     const n = local.get(`word.${s.today}.${s.me.id}`, []).length;
     return n ? { status: 'midway', line: `${6 - n} ${6 - n === 1 ? 'guess' : 'guesses'} left` } : { status: 'fresh' };
   }
+  const x = extra(id);
+  if (x) {
+    const r = myDaily(id);
+    if (r) return { status: 'done', line: `${x.done(r, s.puzzles[id])} · +${r.score}`, points: r.score };
+    return x.tile(s.puzzles[id]) || { status: 'fresh' };
+  }
   if (id === 'groups') {
     const r = myDaily('groups');
     if (r) return { status: 'done', line: `${groupsSummary(r.detail).line} · +${r.score}`, points: r.score, grid: r.detail };
@@ -207,7 +220,7 @@ function GameCard({ game }) {
   return html`<li class=${`game-card g-${game.id} ${st.status}`}>
     <button onClick=${() => st.status !== 'missing' && openGame(game.id)} disabled=${st.status === 'missing'}
         aria-label=${`${game.title}${number ? `, No. ${number}` : ''}. ${st.line || game.pitch}. ${cta}`}>
-      <span class="game-icon"><${Icon} name=${game.icon} /></span>
+      <span class="game-icon"><${GameIcon} game=${game} /></span>
       <span class="game-text">
         <strong>${game.title}${number != null && html` <small>No. ${number}</small>`}</strong>
         <span>${st.line || game.pitch}</span>
@@ -226,12 +239,15 @@ function GroupTodayBoard() {
   const ids = [...new Set([...word, ...daily].map((r) => r.person_id))];
   const on = gamesOn();
   const iPlayed = { word: !!myWord(), groups: !!myDaily('groups'), closest: !!myDaily('closest') };
+  const extras = EXTRA_GAMES.filter((x) => on.includes(x.id));
+  for (const x of extras) iPlayed[x.id] = !!myDaily(x.id);
   const rows = ids.map((id) => {
     const w = word.find((r) => r.person_id === id);
     const g = daily.find((r) => r.person_id === id && r.game === 'groups');
     const c = daily.find((r) => r.person_id === id && r.game === 'closest');
-    const total = (w ? wordPoints(w) : 0) + (g?.score || 0) + (c?.score || 0);
-    return { id, w, g, c, total };
+    const more = Object.fromEntries(extras.map((x) => [x.id, daily.find((r) => r.person_id === id && r.game === x.id)]));
+    const total = (w ? wordPoints(w) : 0) + daily.filter((r) => r.person_id === id && on.includes(r.game)).reduce((t, r) => t + (r.score || 0), 0);
+    return { id, w, g, c, more, total };
   }).sort((a, b) => (a.id === s.me.id ? -1 : b.id === s.me.id ? 1 : nameOf(a.id).localeCompare(nameOf(b.id))));
   const cell = (played, label, points, mine, detail) => html`<span class=${`today-cell ${played ? '' : 'empty'}`}>
     <span class="cell-label">${label}</span>
@@ -249,6 +265,7 @@ function GroupTodayBoard() {
           ${on.includes('word') && cell(r.w, 'Word', r.w && wordPoints(r.w), iPlayed.word, r.w && html`<${MiniGrid} grid=${r.w.grid} size=${5} />`)}
           ${on.includes('groups') && cell(r.g, 'Groups', r.g?.score, iPlayed.groups, r.g && html`<${MiniGrid} grid=${r.g.detail} kind="groups" size=${5} />`)}
           ${on.includes('closest') && cell(r.c, 'Closest', r.c?.score, iPlayed.closest, r.c && html`<span class="guess">${closestFormat(Number(r.c.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`)}
+          ${extras.map((x) => { const row = r.more[x.id]; return cell(row, x.short, row?.score, iPlayed[x.id], row && (x.cell?.(row, s.puzzles[x.id]) || html`<span class="guess">✓</span>`)); })}
         </span>
       </li>`)}
     </ul>
@@ -375,7 +392,7 @@ function GroupSettings() {
           ${GAMES.map((g) => {
             const on = games.includes(g.id);
             return html`<label class=${`switch-row g-${g.id}`} key=${g.id}>
-              <span class="game-icon small"><${Icon} name=${g.icon} size=${18} /></span>
+              <span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>
               <span><strong>${g.title}</strong><small>${g.pitch}</small></span>
               <input type="checkbox" role="switch" class="switch" checked=${on} onChange=${() => toggle(g.id)}
                 disabled=${!organizer || (on && games.length === 1)} />
@@ -441,7 +458,7 @@ function League() {
     <h2 class="section-title">Today</h2>
     <div class="per-game">
       ${perGame.map((g) => html`<section class=${`card mini-league g-${g.id}`} aria-label=${`${g.title} today`}>
-        <h3><span class="game-icon small"><${Icon} name=${g.icon} size=${18} /></span>${g.title}</h3>
+        <h3><span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>${g.title}</h3>
         ${g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li class=${`list-row ${e.id === s.me.id ? 'me' : ''}`}>
             <${Avatar} person=${person(e.id)} size=${28} /><span class="list-text"><strong>${nameOf(e.id)}</strong></span>
             <span class="list-trailing">+${e.points}</span></li>`)}</ul>`
@@ -544,7 +561,7 @@ function App() {
     <button class="btn filled" onClick=${() => { set({ phase: 'loading' }); boot(); }}>Try again</button></main>`;
 
   if (s.game === 'settings') return html`<${GroupSettings} key=${s.family.id} />`;
-  const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame };
+  const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame, ...Object.fromEntries(EXTRA_GAMES.map((x) => [x.id, x.Game])) };
   if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} />`;
   const Page = { today: Today, league: League, me: Me }[s.tab];
   return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} /></div>`;
