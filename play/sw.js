@@ -1,6 +1,6 @@
 // Caches the app shell so Kin-Chat opens instantly and offline. Puzzles and results always come
 // from the network (Supabase), never from here. Bump VERSION whenever a shell file changes.
-const VERSION = 'kin-play-5';
+const VERSION = 'kin-play-6';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/core.js', 'js/state.js', 'js/ui.js', 'js/config.js', 'js/backend.js', 'js/demo.js',
@@ -12,6 +12,8 @@ const SHELL = [
   'css/trio.css', 'css/order.css', 'css/emoji.css', 'css/truths.css', 'css/words.css', 'css/ladder.css',
   'css/scramble.css', 'css/twelve.css', 'css/explore.css', 'css/rare.css', 'css/hotcold.css', 'css/zoom.css',
   'data/ladder.json', 'data/hotcold.json',
+  'js/plays/registry.js', 'js/plays/word.js', 'js/plays/groups.js', 'js/plays/closest.js', 'js/plays/order.js', 'js/plays/emoji.js',
+  'js/plays/ladder.js', 'js/plays/truths.js', 'js/plays/scramble.js', 'js/plays/rare.js', 'js/plays/twelve.js', 'js/plays/hotcold.js', 'js/plays/zoom.js',
   'vendor/preact-htm.js', 'vendor/supabase.js', 'data/words.json',
   'icons/icon-192.png', 'icons/icon-512.png',
 ];

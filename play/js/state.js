@@ -88,6 +88,13 @@ export const onLeaderboards = (id) => id === state.me?.id || (person(id) && pers
 export const leagueWord = () => (gamesOn().includes('word') ? state.word.filter((r) => onLeaderboards(r.person_id)) : []);
 export const leagueDaily = () => state.daily.filter((r) => gamesOn().includes(r.game) && onLeaderboards(r.person_id));
 
+/** Whether I've finished `game` today, so its scores show on the boards. */
+export const finishedToday = (game) => (game === 'word' ? !!myWord() : !!myDaily(game));
+/** What the boards count (Today's board, the League, You vs …): others' scores today only for games I've finished. */
+const open = (game, r) => r.person_id === state.me?.id || r.day !== state.today || finishedToday(game);
+export const boardWord = () => leagueWord().filter((r) => open('word', r));
+export const boardDaily = () => leagueDaily().filter((r) => open(r.game, r));
+
 export const myWord = (day = state.today) => state.word.find((r) => r.person_id === state.me?.id && r.day === day);
 export const myDaily = (game, day = state.today) =>
   state.daily.find((r) => r.person_id === state.me?.id && r.day === day && r.game === game);

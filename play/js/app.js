@@ -6,7 +6,7 @@ import {
 import {
   state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
   person, nameOf, leagueWord, leagueDaily, myWord, myDaily, openGame, closeGame, openTab, openSettings, gamesOn, isOrganizer,
-  openTheirGame, closeTheirGame, openPerson, closePerson, playOf,
+  openTheirGame, closeTheirGame, openPerson, closePerson, playOf, boardWord, boardDaily, finishedToday,
 } from './state.js';
 import { friendly } from './backend.js';
 import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown, Sheet, useToast } from './ui.js';
@@ -332,8 +332,8 @@ function todayBoard() {
     row.points += points; row.played++;
     rows.set(id, row);
   };
-  if (on.includes('word')) for (const r of leagueWord().filter((r) => r.day === s.today)) add(r.person_id, wordPoints(r));
-  for (const r of leagueDaily().filter((r) => r.day === s.today)) add(r.person_id, r.score || 0);
+  if (on.includes('word')) for (const r of boardWord().filter((r) => r.day === s.today)) add(r.person_id, wordPoints(r));
+  for (const r of boardDaily().filter((r) => r.day === s.today)) add(r.person_id, r.score || 0);
   const list = [...rows.values()].sort((a, b) => b.points - a.points || b.played - a.played || nameOf(a.id).localeCompare(nameOf(b.id)));
   list.forEach((r, i) => { const p = list[i - 1]; r.rank = p && p.points === r.points && p.played === r.played ? p.rank : i + 1; });
   return list;
@@ -433,7 +433,7 @@ function PersonDay({ id }) {
         <span class="person-game-name">${g.short || g.title}</span>
         <span class="person-game-detail">${!row ? html`<span class="muted small">Not yet</span>`
           : iPlayed ? resultDetail(g.id, row) : html`<span class="muted small">🙈 Play it to see</span>`}</span>
-        ${row && html`<span class="person-game-points">+${points}</span>`}
+        ${row && iPlayed && html`<span class="person-game-points">+${points}</span>`}
         ${Line === 'button' && html`<span class="go" aria-hidden="true">›</span>`}
       </${Line}>`;
     })}
@@ -446,9 +446,13 @@ function GroupTodayBoard() {
   const [open, setOpen] = useState(null);
   const board = todayBoard();
   const games = groupGames().length;
-  const played = new Set(board.map((r) => r.id));
+  // Anyone with a result today has played, even a game whose scores I can't see yet.
+  const played = new Set([...board.map((r) => r.id), ...[...leagueWord(), ...leagueDaily()].filter((r) => r.day === s.today).map((r) => r.person_id)]);
+  const others = [...played].filter((id) => id !== s.me.id && person(id));
+  const locked = groupGames().filter((g) => !finishedToday(g.id)
+    && (g.id === 'word' ? leagueWord() : leagueDaily().filter((r) => r.game === g.id)).some((r) => r.day === s.today && r.person_id !== s.me.id));
   const since = addDays(s.today, -14);
-  const recent = new Set([...leagueWord(), ...leagueDaily()].filter((r) => r.day >= since && r.day < s.today).map((r) => r.person_id));
+  const recent = new Set([...boardWord(), ...boardDaily()].filter((r) => r.day >= since && r.day < s.today).map((r) => r.person_id));
   const waiting = [...recent].filter((id) => !played.has(id) && id !== s.me.id && person(id));
   const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
   return html`<section class="card group-board" aria-labelledby="group-board-title">
@@ -456,7 +460,9 @@ function GroupTodayBoard() {
       <h2 id="group-board-title" class="card-title">The group today</h2>
       <button class="btn text" onClick=${() => openTab('league')}>League</button>
     </div>
-    ${!board.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
+    ${!board.length && html`<p class="muted">${locked.length ? 'Finish a game to see how everyone did on it.' : "Nobody's played yet today. Be the first."}</p>
+      ${others.length > 0 && html`<p class="played-who"><span class="avatar-row">${others.slice(0, 4).map((id) => html`<${Avatar} person=${person(id)} size=${28} key=${id} />`)}</span>
+        ${others.slice(0, 3).map(nameOf).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''} ${others.length === 1 ? 'has' : 'have'} played</p>`}`}
     <ol class="list">
       ${board.map((r) => html`<li class=${`board-entry ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
         <button class="list-row board-toggle" aria-expanded=${open === r.id} onClick=${() => setOpen(open === r.id ? null : r.id)}>
@@ -470,7 +476,7 @@ function GroupTodayBoard() {
       </li>`)}
     </ol>
     ${waiting.length > 0 && html`<p class="muted small still-to-play">Still to play: ${waiting.slice(0, 3).map(nameOf).join(', ')}${waiting.length > 3 ? ` and ${waiting.length - 3} more` : ''}</p>`}
-    ${board.length > 0 && html`<p class="fine-print">Tap someone to see their games. Each one shows once you've played it.</p>`}
+    ${board.length > 0 && html`<p class="fine-print">Tap someone to see their games.${locked.length ? ` Scores from ${locked.map((g) => g.title).join(', ')} show once you've finished ${locked.length === 1 ? 'it' : 'them'}.` : ''}</p>`}
   </section>`;
 }
 
@@ -630,13 +636,13 @@ function GroupSettings() {
 
 function League() {
   const s = useStore();
-  const rows = standings(leagueWord(), leagueDaily(), s.today);
+  const rows = standings(boardWord(), boardDaily(), s.today);
   const start = weekStart(s.today);
   const fmt = (k) => dayDate(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const perGame = groupGames().map((g) => {
     const list = g.id === 'word'
-      ? leagueWord().filter((r) => r.day === s.today).map((r) => ({ id: r.person_id, points: wordPoints(r) }))
-      : leagueDaily().filter((r) => r.day === s.today && r.game === g.id).map((r) => ({ id: r.person_id, points: r.score }));
+      ? boardWord().filter((r) => r.day === s.today).map((r) => ({ id: r.person_id, points: wordPoints(r) }))
+      : boardDaily().filter((r) => r.day === s.today && r.game === g.id).map((r) => ({ id: r.person_id, points: r.score }));
     return { ...g, list: list.sort((a, b) => b.points - a.points || nameOf(a.id).localeCompare(nameOf(b.id))) };
   });
   const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
@@ -663,7 +669,8 @@ function League() {
     <div class="per-game">
       ${perGame.map((g) => html`<section class=${`card mini-league g-${g.id}`} aria-label=${`${g.title} today`}>
         <h3><span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>${g.title}</h3>
-        ${g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li class=${`list-row tappable ${e.id === s.me.id ? 'me' : ''}`}
+        ${!finishedToday(g.id) ? html`<p class="muted small">🙈 Finish today's ${g.title} to see the board.</p>`
+          : g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li class=${`list-row tappable ${e.id === s.me.id ? 'me' : ''}`}
             role="button" tabindex="0" onClick=${() => canSee(g.id, e.id, s.today) && openTheirGame(e.id, g.id, s.today)}>
             <${Avatar} person=${person(e.id)} size=${28} /><span class="list-text"><strong>${nameOf(e.id)}</strong></span>
             <span class="list-trailing">+${e.points}</span></li>`)}</ul>`
