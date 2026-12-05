@@ -114,7 +114,6 @@ export function WordGame() {
 
   return html`<div class="game word-game">
     ${bar}
-    <${PlayedToday} />
     <div class=${`board ${shake ? 'shake' : ''}`} key=${`shake${shake}`} role="grid" aria-label="Board"
          aria-describedby="board-status">
       ${Array.from({ length: 6 }, (_, row) => {
@@ -149,15 +148,6 @@ export function WordGame() {
     ${toastView}
     <${WordHelp} open=${help} onClose=${() => setHelp(false)} hard=${hard} setHard=${setHard} started=${guesses.length > 0 && !finished} />
   </div>`;
-}
-
-/** Who in the group already played today, as a little stack of faces. */
-function PlayedToday() {
-  const done = leagueWord().filter((r) => r.day === state.today && r.person_id !== state.me.id);
-  if (!done.length) return html`<p class="played-today muted">Be the first in your group today</p>`;
-  return html`<p class="played-today">
-    <span class="avatar-stack">${done.slice(0, 5).map((r) => html`<${Avatar} person=${person(r.person_id)} size=${24} />`)}</span>
-    ${done.length} played today</p>`;
 }
 
 const WORD_COLORS = { '🟩': COLORS.hit, '🟨': COLORS.near };
