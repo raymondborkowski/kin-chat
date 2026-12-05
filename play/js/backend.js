@@ -21,6 +21,8 @@ async function supabase() {
 export function friendly(error) {
   const text = String(error?.message || error || '');
   const known = [
+    // Suggesting a game: the server's own words are already plain.
+    [/already have a game waiting|said no to this game|already plays this game|suggestion is gone|only the person who suggested|new games need a yes/i, text],
     [/wrong code/i, "That family code didn't work. Check the link you were sent, or ask for a new one."],
     [/too many tries/i, 'Too many tries. Please wait an hour and try again.'],
     [/people_user_family_key|already in (this|that) group/i, "You're already in that group."],
@@ -157,6 +159,31 @@ export const live = {
   async updateGroup(familyId, { name, emoji, games }) {
     const sb = await supabase();
     must(await sb.rpc('update_group', { p_family: familyId, p_name: name ?? null, p_emoji: emoji ?? null, p_games: games ?? null }));
+  },
+
+  /** Game suggestions: every open one, and anything decided in the last 30 days (a "no" waits that long). */
+  async suggestions(familyId) {
+    const sb = await supabase();
+    const since = new Date(Date.now() - 38 * 24 * 60 * 60 * 1000).toISOString();
+    return must(await sb.from('game_suggestions').select('id, game, suggested_by, created_at, closes_at, status, yes, no, needed, decided_at')
+      .eq('family_id', familyId).or(`status.eq.open,created_at.gte.${since}`).order('created_at', { ascending: false })) || [];
+  },
+
+  /** Suggests a game to the group (or says yes to it, if someone already has). Returns the suggestion's id. */
+  async suggestGame(familyId, game) {
+    const sb = await supabase();
+    return must(await sb.rpc('suggest_game', { p_family: familyId, p_game: game }));
+  },
+
+  /** Yes or no; voting again changes it. Returns 'open', 'added', 'declined' or 'expired'. */
+  async voteGame(suggestionId, yes) {
+    const sb = await supabase();
+    return must(await sb.rpc('vote_game', { p_suggestion: suggestionId, p_yes: yes }));
+  },
+
+  async withdrawSuggestion(suggestionId) {
+    const sb = await supabase();
+    must(await sb.rpc('withdraw_game_suggestion', { p_suggestion: suggestionId }));
   },
 
   async leaveGroup(familyId) {

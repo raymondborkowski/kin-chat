@@ -7,6 +7,7 @@ import {
   state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
   person, nameOf, leagueWord, leagueDaily, myWord, myDaily, openGame, closeGame, openTab, openSettings, gamesOn, isOrganizer,
   openTheirGame, closeTheirGame, openPerson, closePerson, openPersonDay, closePersonDay, playOf, boardWord, boardDaily, finishedToday, created,
+  voters, addSolo, removeSolo, openSuggestions, declinedUntil, suggestGame, voteGame, withdrawSuggestion, swapGame, openMoreGames,
 } from './state.js';
 import { friendly } from './backend.js';
 import { Icon, GoogleLogo, Avatar, Countdown, Sheet, useToast } from './ui.js';
@@ -451,13 +452,13 @@ function ProgressRow({ plan }) {
 }
 
 /** One of today's games: what it is, where I am with it, who else has played, and one big button. */
-function GameRow({ game, st, next }) {
+function GameRow({ game, st, next, note, children }) {
   const missing = st.status === 'missing';
   const cta = { fresh: 'Play', midway: 'Continue', done: 'See results', missing: 'Soon' }[st.status];
   const status = {
     fresh: 'Not started', midway: st.line || 'In progress', done: `Done · ${pointsWord(st.points || 0)}`, missing: 'Not ready yet',
   }[st.status];
-  const others = othersPlayed(game.id);
+  const others = note ? [] : othersPlayed(game.id);
   return html`<li class=${`game-row g-${game.id} ${st.status} ${next ? 'next' : ''}`}>
     <button class="game-row-btn" onClick=${() => !missing && openGame(game.id)} disabled=${missing}>
       <span class="game-icon"><${GameIcon} game=${game} /></span>
@@ -469,9 +470,11 @@ function GameRow({ game, st, next }) {
           <span class="avatar-row" aria-hidden="true">${others.slice(0, 4).map((id) => html`<${Avatar} person=${person(id)} size=${26} key=${id} />`)}</span>
           <span>${playedLine(others)}</span>
         </span>`}
+        ${note && html`<span class="played-by solo-note">${note}</span>`}
       </span>
       <span class="cta">${cta}</span>
     </button>
+    ${children}
   </li>`;
 }
 
@@ -530,12 +533,183 @@ function Today() {
     <${InstallOffer} />
     <${ProgressRow} plan=${plan} />
     <${AlertsNudge} played=${plan.some((g) => g.state.status === 'done')} />
+    <${VoteCards} />
     <section aria-labelledby="games-title">
       <h2 id="games-title" class="section-title">Today's games</h2>
       <ul class="game-rows">${plan.map((g) => html`<${GameRow} game=${g.game} st=${g.state} next=${g === next} key=${g.game.id} />`)}</ul>
+      <${AddGameRow} />
     </section>
+    <${JustForYou} />
     <${GroupTodayBoard} />
   </main>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// New games: a game joins the group when most of it says yes. Anyone can play any game on their own.
+
+/** The games this group doesn't play, in their usual order. */
+const otherGames = () => GAMES.filter((g) => !gamesOn().includes(g.id));
+const groupName = () => state.family?.name || 'your group';
+const longDate = (d) => d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+const openFor = (game) => openSuggestions().find((x) => x.game === game);
+const myVote = (x) => (x.yes.includes(state.me.id) ? 'yes' : x.no.includes(state.me.id) ? 'no' : null);
+
+/** A game for me alone: onto my "Just for you" list, and straight into it. */
+function playAlone(id) {
+  addSolo(id);
+  swapGame(id);
+}
+
+/** Runs one action at a time, keeping the server's message if it says no. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const run = (work) => async () => {
+    setBusy(true); setError(null);
+    try { await work(); } catch (e) { setError(friendly(e)); }
+    setBusy(false);
+  };
+  return { busy, run, errorView: error && html`<p class="error" role="alert">${error}</p>` };
+}
+
+/** Suggesting one game to the group, or where its suggestion stands: votes, "said no", or one already waiting. */
+function SuggestControls({ game, onAdded, label }) {
+  const s = useStore();
+  const { busy, run, errorView } = useAction();
+  const name = groupName();
+  const suggestLabel = label || `Suggest to ${name}`;
+  const added = (status) => { if (status === 'added') onAdded?.(game); };
+  const x = openFor(game);
+  const declined = !x && declinedUntil(game);
+  const waiting = !x && openSuggestions().find((o) => o.suggested_by === s.me.id);
+  let body;
+  if (x) {
+    const vote = myVote(x);
+    const mine = x.suggested_by === s.me.id;
+    body = html`<p class="suggest-status">Suggested by ${mine ? 'you' : nameOf(x.suggested_by)} · ${x.yes.length} of ${x.needed} yes</p>
+      ${vote === 'yes'
+        ? html`<p class="suggest-note">You said yes · waiting for the group</p>
+          ${mine && html`<button class="btn text" disabled=${busy} onClick=${run(() => withdrawSuggestion(x.id))}>Take it back</button>`}`
+        : html`${vote === 'no' && html`<p class="suggest-note">You said no thanks.</p>`}
+          <div class="button-row start">
+            <button class="btn filled" disabled=${busy} onClick=${run(async () => added(await voteGame(x.id, true)))}>Vote yes</button>
+            ${vote !== 'no' && html`<button class="btn outlined" disabled=${busy} onClick=${run(() => voteGame(x.id, false))}>No thanks</button>`}
+          </div>`}`;
+  } else if (declined) {
+    body = html`<p class="suggest-note">The group said no on ${longDate(declined.on)}. You can suggest it again after ${longDate(declined.until)}.</p>
+      <button class="btn filled big wide" disabled>${suggestLabel}</button>`;
+  } else if (waiting) {
+    body = html`<button class="btn filled big wide" disabled>${suggestLabel}</button>
+      <p class="suggest-note">You already have ${gameInfo(waiting.game)?.title || 'a game'} waiting for the group. Once they've decided, you can suggest another.</p>`;
+  } else {
+    body = html`<button class="btn filled big wide" disabled=${busy} onClick=${run(async () => added(await suggestGame(game)))}>
+      ${busy ? 'Suggesting…' : suggestLabel}</button>`;
+  }
+  return html`<div class="suggest-controls">${body}${errorView}</div>`;
+}
+
+/** Today, under the games: the way to every other game. Gone once the group plays them all. */
+function AddGameRow() {
+  useStore();
+  const n = otherGames().length;
+  if (!n) return null;
+  return html`<button class="add-game-row" onClick=${openMoreGames}>
+    <span class="add-game-plus" aria-hidden="true">＋</span>
+    <span class="add-game-text"><strong>Add a game</strong>
+      <span>${n} more ${n === 1 ? 'game' : 'games'} to try. Play one on your own, or suggest it to ${groupName()}.</span></span>
+    <span class="go" aria-hidden="true">›</span>
+  </button>`;
+}
+
+/** More games: every game the group doesn't play, each to play alone or suggest to the group. */
+function MoreGames() {
+  const s = useStore();
+  // Games the group took on while this page was open: they stay, saying so.
+  const [added, setAdded] = useState([]);
+  const name = groupName();
+  const list = GAMES.filter((g) => !gamesOn().includes(g.id) || added.includes(g.id));
+  return html`<div class="game settings-page more-games">
+    <header class="game-bar">
+      <button class="icon-btn" onClick=${closeGame} aria-label="Back"><${Icon} name="back" /></button>
+      <div class="game-bar-title"><h1>More games</h1><p>${groupEmoji(s.family)} ${name}</p></div>
+      <span class="icon-btn-spacer"></span>
+    </header>
+    <main class="settings-body" id="main">
+      <p class="more-intro">A game joins ${name} when most of the group says yes. You can always play any game on your own.</p>
+      ${!list.length && html`<p class="muted">${name} already plays every game.</p>`}
+      ${list.map((g) => {
+        const ready = !!s.puzzles[g.id];
+        const on = gamesOn().includes(g.id);
+        return html`<section class=${`card more-card g-${g.id}`} key=${g.id} aria-labelledby=${`more-${g.id}`}>
+          <div class="more-head">
+            <span class="game-icon"><${GameIcon} game=${g} /></span>
+            <span class="more-text"><h2 id=${`more-${g.id}`}>${g.title}</h2><p>${g.pitch}</p></span>
+          </div>
+          ${on
+            ? html`<p class="suggest-added"><${Icon} name="check" size=${22} /> Added to ${name}. It's in Today's games now.</p>
+              <button class="btn filled big wide" disabled=${!ready} onClick=${() => swapGame(g.id)}>Play ${g.title}</button>`
+            : html`<button class="btn outlined big wide" disabled=${!ready} onClick=${() => playAlone(g.id)}>${ready ? 'Play on my own' : 'Not ready yet'}</button>
+              <${SuggestControls} game=${g.id} onAdded=${(id) => setAdded((a) => [...a, id])} />`}
+        </section>`;
+      })}
+    </main>
+  </div>`;
+}
+
+/** Today, at the top of the games: a card for each game someone wants the group to add. */
+function VoteCards() {
+  const s = useStore();
+  const [toastView, toast] = useToast();
+  const name = groupName();
+  const list = openSuggestions().filter((x) => gameInfo(x.game) && !gamesOn().includes(x.game));
+  const onAdded = (g) => toast(`Added! Everyone in ${name} can play ${g.title} now.`, 4000);
+  return html`${list.map((x) => html`<${VoteCard} x=${x} me=${s.me.id} onAdded=${onAdded} key=${x.id} />`)}${toastView}`;
+}
+
+function VoteCard({ x, me, onAdded }) {
+  const [changing, setChanging] = useState(false);
+  const { busy, run, errorView } = useAction();
+  const g = gameInfo(x.game);
+  const mine = x.suggested_by === me;
+  const vote = myVote(x);
+  const cast = (yes) => run(async () => {
+    const status = await voteGame(x.id, yes);
+    setChanging(false);
+    if (status === 'added') onAdded(g);
+  });
+  return html`<section class=${`card vote-card g-${g.id}`} aria-labelledby=${`vote-${x.id}`}>
+    <div class="more-head">
+      <span class="game-icon"><${GameIcon} game=${g} /></span>
+      <span class="more-text">
+        <h3 id=${`vote-${x.id}`}>🗳 ${mine ? `You suggested ${g.title}` : `${nameOf(x.suggested_by)} wants to add ${g.title}`}</h3>
+        <p>${g.pitch}</p>
+      </span>
+    </div>
+    <p class="vote-count">${x.yes.length} of ${x.needed} said yes</p>
+    ${mine ? html`<p class="suggest-note">Waiting for the group</p>
+        <button class="btn text" disabled=${busy} onClick=${run(() => withdrawSuggestion(x.id))}>Take it back</button>`
+      : vote && !changing ? html`<p class="suggest-note">You said ${vote} · <button class="link" onClick=${() => setChanging(true)}>Change</button></p>`
+      : html`<div class="vote-buttons">
+          <button class="btn filled big" disabled=${busy} onClick=${cast(true)}>Add it</button>
+          <button class="btn outlined big" disabled=${busy} onClick=${cast(false)}>No thanks</button>
+        </div>`}
+    ${errorView}
+  </section>`;
+}
+
+/** Games I play on my own (and any the group doesn't play that I've finished today): mine only, never the group's. */
+function JustForYou() {
+  const s = useStore();
+  const list = GAMES.filter((g) => !gamesOn().includes(g.id) && s.puzzles[g.id] && (s.solo.includes(g.id) || finishedToday(g.id)));
+  if (!list.length) return null;
+  const note = `Just for you. Doesn't count in ${groupName()}.`;
+  return html`<section aria-labelledby="solo-title">
+    <h2 id="solo-title" class="section-title">Just for you</h2>
+    <ul class="game-rows">${list.map((g) => html`<${GameRow} game=${g} st=${gameState(g.id)} note=${note} key=${g.id}>
+      ${s.solo.includes(g.id) && !finishedToday(g.id)
+        && html`<button class="btn text solo-remove" onClick=${() => removeSolo(g.id)} aria-label=${`Remove ${g.title} from Just for you`}>Remove</button>`}
+    </${GameRow}>`)}</ul>
+  </section>`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -620,10 +794,25 @@ function GroupSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [leaving, setLeaving] = useState(false);
+  // A game that's off, turned on in a group of several: suggested to the group instead.
+  const [offer, setOffer] = useState(null);
   const [toastView, toast] = useToast();
   const only = s.groups.length < 2;
+  const many = voters() > 1;
   const changed = name.trim() !== f.name || emoji.trim() !== (f.emoji || '') || games.join() !== gamesOn().join();
-  const toggle = (id) => setGames(GAMES.map((g) => g.id).filter((g) => (g === id) !== games.includes(g)));
+  const toggle = (id, e) => {
+    if (!games.includes(id) && (many || !organizer)) {
+      e.currentTarget.checked = false;
+      setOffer(offer === id ? null : id);
+      return;
+    }
+    setGames(GAMES.map((g) => g.id).filter((g) => (g === id) !== games.includes(g)));
+  };
+  const onAdded = (id) => {
+    setGames((list) => GAMES.map((g) => g.id).filter((g) => g === id || list.includes(g)));
+    setOffer(null);
+    toast(`Added to ${f.name}`);
+  };
   const organizerName = person(f.organizer_id) && firstName(person(f.organizer_id).name);
 
   const attempt = async (work) => {
@@ -664,16 +853,26 @@ function GroupSettings() {
       </section>
       <section class="card" aria-labelledby="games-title">
         <h2 id="games-title" class="card-title">Daily games</h2>
-        <p class="muted small note">A game that's off leaves this group's Today and League. Keep at least one on.</p>
+        <p class="muted small note">A game that's off leaves this group's Today and League. Keep at least one on.${many
+          ? ' A new game joins when most of the group says yes.' : ''}</p>
         <div class="game-toggles">
           ${GAMES.map((g) => {
             const on = games.includes(g.id);
-            return html`<label class=${`switch-row g-${g.id}`} key=${g.id}>
-              <span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>
-              <span><strong>${g.title}</strong><small>${g.pitch}</small></span>
-              <input type="checkbox" role="switch" class="switch" checked=${on} onChange=${() => toggle(g.id)}
-                disabled=${!organizer || (on && games.length === 1)} />
-            </label>`;
+            const waiting = !on && openFor(g.id);
+            return html`<div key=${g.id}>
+              <label class=${`switch-row g-${g.id}`}>
+                <span class="game-icon small"><${GameIcon} game=${g} size=${18} /></span>
+                <span><strong>${g.title}</strong><small>${g.pitch}</small>
+                  ${waiting && offer !== g.id && html`<small class="switch-note">Suggested · ${waiting.yes.length} of ${waiting.needed} said yes</small>`}</span>
+                <input type="checkbox" role="switch" class="switch" checked=${on} onChange=${(e) => toggle(g.id, e)}
+                  aria-expanded=${!on && many ? String(offer === g.id) : null}
+                  disabled=${on ? !organizer || games.length === 1 : !organizer && !many} />
+              </label>
+              ${offer === g.id && html`<div class="suggest-offer">
+                <p>New games join ${f.name} when most of the group says yes. Suggest it, and everyone can vote on Today.</p>
+                <${SuggestControls} game=${g.id} label="Suggest to the group" onAdded=${onAdded} />
+              </div>`}
+            </div>`;
           })}
         </div>
       </section>
@@ -1059,6 +1258,7 @@ function App() {
     <button class="btn filled" onClick=${() => { set({ phase: 'loading' }); boot(); }}>Try again</button></main>`;
 
   if (s.game === 'settings') return html`<${GroupSettings} key=${s.family.id} />`;
+  if (s.game === 'more') return html`<${MoreGames} key=${s.family.id} />`;
   const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame, ...Object.fromEntries(EXTRA_GAMES.map((x) => [x.id, x.Game])) };
   // Someone's game and a person's page open over a game's results too.
   if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${TheirGameSheet} />`;

@@ -781,3 +781,50 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .install-banner { flex-wrap: wrap; }
 .install-banner-text { flex: 1 1 8em; }
 .board-person .big-points { margin-left: auto; }
+
+/* ---------- New games: Add a game, More games, voting, Just for you ---------- */
+
+.add-game-row {
+  width: 100%; min-height: 76px; margin-top: 10px; display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 14px; border: 2px dashed var(--outline-variant); border-radius: var(--radius-m); background: transparent; color: var(--on-surface);
+}
+.add-game-row:hover { background: var(--surface-low); }
+.add-game-plus {
+  width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center;
+  background: var(--primary-container); color: var(--on-primary-container); font-size: 26px; font-weight: 700;
+}
+.add-game-text { flex: 1 1 9em; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.add-game-text strong { font: 700 18px/1.25 var(--font-display); color: var(--primary); }
+.add-game-text span { font-size: 16px; line-height: 1.35; color: var(--on-surface-variant); }
+.add-game-row .go { font-size: 26px; width: 18px; line-height: 1; }
+
+.more-intro { font-size: 18px; line-height: 1.45; padding: 4px 4px 0; }
+.more-card, .vote-card { display: flex; flex-direction: column; gap: 12px; }
+.more-head { display: flex; align-items: flex-start; gap: 14px; }
+.more-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.more-text h2, .more-text h3 { font: 700 20px/1.25 var(--font-display); overflow-wrap: anywhere; }
+.more-text p { font-size: 17px; color: var(--on-surface-variant); }
+.suggest-controls { display: flex; flex-direction: column; gap: 8px; }
+.suggest-controls .btn.text { align-self: flex-start; padding: 0 8px; }
+.suggest-status { font-size: 17px; font-weight: 600; }
+.suggest-note { font-size: 17px; color: var(--on-surface-variant); }
+.suggest-note .link { font-size: inherit; font-weight: 600; min-height: 48px; padding: 0 4px; }
+.suggest-added { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--hit); }
+.suggest-added .icon { flex: none; }
+
+.vote-card { margin-top: 14px; background: var(--primary-container); color: var(--on-primary-container); }
+.vote-card .more-text p, .vote-card .suggest-note { color: inherit; opacity: .85; }
+.vote-card .game-icon { color: #fff; }
+.vote-count { font-size: 18px; font-weight: 700; }
+.vote-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.vote-buttons .btn { flex: 1 1 8em; }
+.vote-card .btn.outlined { background: var(--surface); }
+.vote-card .btn.text { align-self: flex-start; padding: 0 8px; }
+
+.played-by.solo-note { font-style: italic; }
+.game-row .solo-remove { display: flex; margin: 2px 0 0 auto; min-height: 48px; font-size: 16px; }
+
+.suggest-offer { margin: 10px 0 0 44px; padding: 14px; border-radius: var(--radius-m); background: var(--surface-high); display: flex; flex-direction: column; gap: 10px; }
+.suggest-offer > p { font-size: 16px; }
+.switch-row small.switch-note { color: var(--primary); font-weight: 600; }
+@media (max-width: 400px) { .suggest-offer { margin-left: 0; } }

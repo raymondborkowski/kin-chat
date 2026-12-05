@@ -3,7 +3,10 @@
 import { dayKey, addDays, wordGrid, groupsScore, TIER_EMOJI, closestPoints, closestDetail } from './core.js';
 
 const KEY = 'kin.demo';
-const person = (family_id) => (p) => ({ ...p, family_id, role: 'parent', leaderboards: null, in_memory: false, uses_app: true });
+// Grown-ups are signed in (and vote on new games); kids play on a parent's phone.
+const person = (family_id) => (p) => ({
+  family_id, role: 'parent', leaderboards: null, in_memory: false, uses_app: true, user_id: p.kid ? null : `${p.id}-user`, ...p,
+});
 
 /** Megan is in both groups: Joan organizes the Millers, Megan organizes College Friends. */
 const GROUPS = [
@@ -15,8 +18,8 @@ const GROUPS = [
       { id: 'demo-joan', name: 'Joan', emoji: '🧶' },
       { id: 'demo-chris', name: 'Chris', emoji: '🎸' },
       { id: 'demo-dave', name: 'Dave', emoji: '🚲' },
-      { id: 'demo-lily', name: 'Lily', emoji: '🦄' },
-      { id: 'demo-sam', name: 'Sam', emoji: '⚽️' },
+      { id: 'demo-lily', name: 'Lily', emoji: '🦄', role: 'kid', kid: true },
+      { id: 'demo-sam', name: 'Sam', emoji: '⚽️', role: 'kid', kid: true },
     ].map(person('demo-family')),
   },
   {
@@ -245,6 +248,46 @@ const groupOf = (id) => {
   const g = allGroups().find((x) => x.family.id === id);
   return { ...g, family: { ...g.family, ...load().edits?.[id] } };
 };
+const DAY = 24 * 60 * 60 * 1000;
+const meIn = (familyId) => groupOf(familyId).people[0].id;
+
+/** Game suggestions, kept on this device. The first time: Joan has suggested Zoom Out to the Millers and Chris
+    said yes, so my yes would make three of the four grown-ups, enough to add it. */
+function suggestionsState() {
+  const s = load();
+  if (s.suggestions) return s.suggestions;
+  // ...and Chris's In Order was turned down last week, so it waits a while before anyone suggests it again.
+  const now = Date.now();
+  const at = (days) => new Date(now + days * DAY).toISOString();
+  const games = groupOf('demo-family').family.games;
+  const list = [
+    { id: 'demo-suggestion-1', family_id: 'demo-family', game: 'zoom', suggested_by: 'demo-joan', created_at: at(-1), closes_at: at(6),
+      status: 'open', yes: ['demo-joan', 'demo-chris'], no: [], needed: 3, decided_at: null },
+    { id: 'demo-suggestion-0', family_id: 'demo-family', game: 'order', suggested_by: 'demo-chris', created_at: at(-8), closes_at: at(-1),
+      status: 'declined', yes: ['demo-chris'], no: ['demo-joan', 'demo-dave'], needed: 3, decided_at: at(-5) },
+  ].filter((x) => !games.includes(x.game));
+  save({ ...s, suggestions: list });
+  return list;
+}
+const saveSuggestions = (list) => save({ ...load(), suggestions: list });
+
+/** Like private.settle_game_suggestion: added on a majority of signed-in members, declined once that can't happen. */
+function settle(list, x) {
+  if (x.status !== 'open') return x.status;
+  const voters = Math.max(1, groupOf(x.family_id).people.filter((p) => p.user_id && !p.in_memory).length);
+  const needed = Math.floor(voters / 2) + 1;
+  const decide = (status) => Object.assign(x, { status, needed, decided_at: new Date().toISOString() });
+  x.needed = needed;
+  if (x.yes.length >= needed) {
+    const games = groupOf(x.family_id).family.games;
+    saveSuggestions(list);
+    if (!games.includes(x.game)) demo.editGroup(x.family_id, { games: [...games, x.game] });
+    decide('added');
+  } else if (x.no.length > voters - needed) decide('declined');
+  else if (new Date(x.closes_at) < Date.now()) decide('expired');
+  return x.status;
+}
+
 const myGroups = () => allGroups().filter((g) => !(load().left || []).includes(g.family.id)).map((g) => groupOf(g.family.id));
 
 export const demo = {
@@ -286,12 +329,82 @@ export const demo = {
   async family(familyId) { const g = groupOf(familyId); return { family: g.family, people: g.people }; },
 
   async updateGroup(familyId, { name, emoji, games }) {
+    const g = groupOf(familyId);
+    if (g.family.organizer_id !== meIn(familyId)) throw new Error('only the group organizer can change this');
+    const voters = g.people.filter((p) => p.user_id && !p.in_memory).length;
+    if (games && games.some((x) => !g.family.games.includes(x)) && voters > 1) {
+      throw new Error('New games need a yes from most of the group. Suggest it from Today instead.');
+    }
+    this.editGroup(familyId, { name, emoji, games });
+    if (games) {
+      const list = suggestionsState();
+      list.filter((x) => x.family_id === familyId && x.status === 'open' && games.includes(x.game))
+        .forEach((x) => Object.assign(x, { status: 'added', decided_at: new Date().toISOString() }));
+      saveSuggestions(list);
+    }
+  },
+
+  editGroup(familyId, { name, emoji, games }) {
     const s = load();
     const edit = { ...s.edits?.[familyId] };
     if (name != null) edit.name = name.trim();
     if (emoji != null) edit.emoji = emoji.trim() || null;
     if (games != null) edit.games = games;
     save({ ...s, edits: { ...s.edits, [familyId]: edit } });
+  },
+
+  async suggestions(familyId) {
+    const list = suggestionsState();
+    list.filter((x) => x.family_id === familyId && x.status === 'open').forEach((x) => settle(list, x));
+    saveSuggestions(list);
+    return suggestionsState().filter((x) => x.family_id === familyId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+
+  async suggestGame(familyId, game) {
+    const me = meIn(familyId);
+    if (groupOf(familyId).family.games.includes(game)) throw new Error('The group already plays this game.');
+    const list = suggestionsState();
+    const mine = list.filter((x) => x.family_id === familyId);
+    const open = mine.find((x) => x.game === game && x.status === 'open');
+    if (open) { await this.voteGame(open.id, true); return open.id; }
+    if (mine.some((x) => x.suggested_by === me && x.status === 'open')) {
+      throw new Error("You already have a game waiting for the group. Once they've decided, you can suggest another.");
+    }
+    const no = mine.filter((x) => x.game === game && x.status === 'declined' && Date.now() - new Date(x.decided_at) < 30 * DAY)
+      .map((x) => new Date(x.decided_at)).sort((a, b) => b - a)[0];
+    if (no) {
+      const after = new Date(+no + 30 * DAY).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+      throw new Error(`The group said no to this game recently. You can suggest it again after ${after}.`);
+    }
+    const now = Date.now();
+    const x = { id: `demo-suggestion-${now}`, family_id: familyId, game, suggested_by: me, created_at: new Date(now).toISOString(),
+      closes_at: new Date(now + 7 * DAY).toISOString(), status: 'open', yes: [me], no: [], needed: 1, decided_at: null };
+    list.push(x);
+    settle(list, x);
+    saveSuggestions(list);
+    return x.id;
+  },
+
+  async voteGame(id, yes) {
+    const list = suggestionsState();
+    const x = list.find((s) => s.id === id);
+    if (!x) throw new Error('That suggestion is gone.');
+    if (settle(list, x) !== 'open') { saveSuggestions(list); return x.status; }
+    const me = meIn(x.family_id);
+    x.yes = x.yes.filter((p) => p !== me);
+    x.no = x.no.filter((p) => p !== me);
+    (yes ? x.yes : x.no).push(me);
+    const status = settle(list, x);
+    saveSuggestions(list);
+    return status;
+  },
+
+  async withdrawSuggestion(id) {
+    const list = suggestionsState();
+    const x = list.find((s) => s.id === id);
+    if (!x || x.status !== 'open' || x.suggested_by !== meIn(x.family_id)) throw new Error('Only the person who suggested it can take it back.');
+    Object.assign(x, { status: 'withdrawn', decided_at: new Date().toISOString() });
+    saveSuggestions(list);
   },
 
   async leaveGroup(familyId) {
@@ -319,11 +432,13 @@ export const demo = {
     const mine = load().mine || { word: [], daily: [] };
     const isMe = (r) => r.person_id === ME_IDS[0];
     const myWords = [...past.word.filter(isMe), ...mine.word].map((r) => ({ ...r, person_id: meId }));
-    const myDaily = [...past.daily.filter(isMe), ...mine.daily].map((r) => ({ ...r, person_id: meId }));
-    const seeded = { word: others.word.filter((r) => r.person_id !== meId), daily: others.daily.filter((r) => r.person_id !== meId) };
     const on = g.family.games;
-    const word = on.includes('word') ? [...seeded.word, ...myWords] : seeded.word;
-    const daily = [...seeded.daily, ...myDaily].filter((r) => on.includes(r.game));
+    // My pretend past covers the group's games; what I've played here covers anything (games I play on my own too).
+    const myDaily = [...past.daily.filter((r) => isMe(r) && on.includes(r.game)), ...mine.daily].map((r) => ({ ...r, person_id: meId }));
+    const seeded = { word: others.word.filter((r) => r.person_id !== meId), daily: others.daily.filter((r) => r.person_id !== meId) };
+    // My own results come back for every game (games I play on my own included); the app shows the group only its games.
+    const word = [...(on.includes('word') ? seeded.word : []), ...myWords];
+    const daily = [...seeded.daily.filter((r) => on.includes(r.game)), ...myDaily];
     return { word: word.filter((r) => r.day >= since), daily: daily.filter((r) => r.day >= since), myWords };
   },
 

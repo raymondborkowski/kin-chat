@@ -1,6 +1,6 @@
 // Caches the app shell so Kin-Chat opens instantly and offline. Puzzles and results always come
 // from the network (Supabase), never from here. Bump VERSION whenever a shell file changes.
-const VERSION = 'kin-play-12';
+const VERSION = 'kin-play-13';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/core.js', 'js/state.js', 'js/ui.js', 'js/config.js', 'js/backend.js', 'js/demo.js',

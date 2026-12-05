@@ -24,6 +24,8 @@ export const state = {
   word: [],
   daily: [],
   myWords: [],
+  suggestions: [], // the active group's game suggestions: open ones, and ones decided lately
+  solo: [], // games I play on my own, outside the group (kin.solo.<user id>)
   tab: 'today',
   game: null,
   saving: false,
@@ -82,6 +84,8 @@ export const ALL_GAMES = ['word', 'groups', 'closest'];
 /** The daily games this group has on. */
 export const gamesOn = () => state.family?.games || ALL_GAMES;
 export const isOrganizer = () => !!state.me && state.family?.organizer_id === state.me.id;
+/** Everyone who votes on a new game: signed-in members, not kids on a parent's phone or people remembered (private.group_voters). */
+export const voters = () => state.people.filter((p) => p.user_id && !p.in_memory).length;
 
 export const person = (id) => state.people.find((p) => p.id === id);
 export const nameOf = (id) => (id === state.me?.id ? 'You' : firstName(person(id)?.name || 'Someone'));
@@ -100,6 +104,53 @@ export const boardDaily = () => leagueDaily().filter((r) => open(r.game, r));
 export const myWord = (day = state.today) => state.word.find((r) => r.person_id === state.me?.id && r.day === day);
 export const myDaily = (game, day = state.today) =>
   state.daily.find((r) => r.person_id === state.me?.id && r.day === day && r.game === game);
+
+// ---------------------------------------------------------------------------------------------
+// Games for me alone, and suggesting a game to the group (it joins once most of the group says yes)
+
+const soloKey = () => `kin.solo.${state.user?.id}`;
+const setSolo = (solo) => { local.set(soloKey(), solo); set({ solo }); };
+export const addSolo = (game) => { if (!state.solo.includes(game)) setSolo([...state.solo, game]); };
+export const removeSolo = (game) => setSolo(state.solo.filter((g) => g !== game));
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Open suggestions still inside their week. */
+export const openSuggestions = () => state.suggestions.filter((x) => x.status === 'open' && new Date(x.closes_at) > Date.now());
+/** The group turned this game down in the last 30 days: when it can be suggested again, else null. */
+export function declinedUntil(game) {
+  const last = state.suggestions.filter((x) => x.game === game && x.status === 'declined' && x.decided_at)
+    .map((x) => new Date(x.decided_at)).sort((a, b) => b - a)[0];
+  return last && Date.now() - last < 30 * DAY ? { on: last, until: new Date(+last + 30 * DAY) } : null;
+}
+
+/** The suggestions and the group itself, fresh (a game the group just agreed on joins Today's games). */
+export async function refreshSuggestions() {
+  const id = state.family?.id;
+  const [suggestions, { family, people }] = await Promise.all([backend.suggestions(id), backend.family(id)]);
+  if (id !== state.family?.id) return;
+  set({
+    suggestions, family, people,
+    groups: state.groups.map((g) => (g.family.id === id ? { ...g, family: { ...g.family, ...family } } : g)),
+  });
+}
+
+/** Suggests a game (or says yes to someone else's suggestion of it). Returns where it stands: 'open' or 'added'. */
+export async function suggestGame(game) {
+  await backend.suggestGame(state.family.id, game);
+  await refreshSuggestions();
+  return gamesOn().includes(game) ? 'added' : 'open';
+}
+
+export async function voteGame(id, yes) {
+  const status = await backend.voteGame(id, yes);
+  await refreshSuggestions();
+  return status;
+}
+
+export async function withdrawSuggestion(id) {
+  await backend.withdrawSuggestion(id);
+  await refreshSuggestions();
+}
 
 // ---------------------------------------------------------------------------------------------
 // Loading
@@ -131,8 +182,13 @@ async function loadGroup({ me, family: { id } }) {
   backend.setGroup(id);
   local.set(GROUP_KEY, id);
   const today = dayKey();
-  const [{ family, people }, puzzles] = await Promise.all([backend.family(id), backend.puzzles(today)]);
-  set({ me, family, people, puzzles, today, game: null, personDay: null, personPage: null, theirGame: null });
+  const [{ family, people }, puzzles, suggestions] = await Promise.all([
+    backend.family(id), backend.puzzles(today), backend.suggestions(id).catch(() => []),
+  ]);
+  set({
+    me, family, people, puzzles, today, suggestions, solo: local.get(`kin.solo.${state.user.id}`, []),
+    game: null, personDay: null, personPage: null, theirGame: null,
+  });
   await refreshResults();
   if (location.search && !isDemo) history.replaceState(history.state, '', location.pathname);
   set({ phase: 'ready', error: null });
@@ -174,7 +230,7 @@ export async function refresh() {
   try {
     const today = dayKey();
     if (today !== state.today) set({ today, puzzles: await backend.puzzles(today) });
-    await refreshResults();
+    await Promise.all([refreshResults(), refreshSuggestions()]);
   } catch (e) {
     console.warn('refresh failed', e);
   }
@@ -269,6 +325,14 @@ export function openGame(game) {
   window.scrollTo(0, 0);
 }
 
+/** From one full page straight into a game: Back then goes to the tabs, not to the page. */
+export function swapGame(game) {
+  if (history.state?.game) history.replaceState({ game }, '');
+  else history.pushState({ game }, '');
+  set({ game });
+  window.scrollTo(0, 0);
+}
+
 export function closeGame() {
   if (history.state?.game) history.back();
   else set({ game: null });
@@ -276,6 +340,8 @@ export function closeGame() {
 
 /** Group settings open over the tabs, like a game. */
 export const openSettings = () => openGame('settings');
+/** More games: every game the group doesn't play, to play alone or suggest. */
+export const openMoreGames = () => openGame('more');
 
 /** Someone's game on a day, in a sheet over whatever's open (a person's page, You vs, the League). */
 export const openTheirGame = (personId, game, day = state.today) => set({ theirGame: { personId, game, day } });
