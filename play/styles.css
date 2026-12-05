@@ -604,3 +604,57 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .tile.flip { animation: none; }
 }
 .emoji-icon { font-size: 26px; line-height: 1; display: inline-grid; place-items: center; }
+
+/* ---------- Today, rethought: progress, Up next, one list of games, one board ---------- */
+
+/* The optional games' colors, matching the iPhone. */
+.g-order { --game: #F08A24; } .g-emoji { --game: #E8456B; } .g-ladder { --game: #2E9E55; }
+.g-truths { --game: #1FA88A; } .g-scramble { --game: #2F7BEA; } .g-rare { --game: #9B4DDB; }
+.g-twelve { --game: #1597C1; } .g-hotcold { --game: #E2463A; } .g-zoom { --game: #8B6A4E; }
+
+.progress-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.progress-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.progress-text strong { font: 600 17px/1.3 var(--font-display); }
+.progress-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--on-surface-variant); font-weight: 500; }
+.progress-meta .pts { color: var(--primary); font-weight: 600; }
+.progress-meta .streak { color: #D9661F; font-weight: 600; white-space: nowrap; }
+.progress-card .countdown { flex: none; font-size: 13px; flex-direction: column; align-items: flex-end; gap: 0; }
+.progress-card .countdown svg { display: none; }
+.progress-card .countdown span { display: flex; flex-direction: column; align-items: flex-end; }
+
+.up-next { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.up-next::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--game) 14%, transparent), transparent 60%);
+}
+.up-next-head { display: flex; align-items: center; gap: 14px; }
+.game-icon.big { width: 64px; height: 64px; border-radius: 18px; }
+.up-next-eyebrow { color: var(--game); display: block; }
+.up-next h2 { font: 700 24px/1.2 var(--font-display); }
+.up-next h2 small { font: 600 14px var(--font); color: var(--on-surface-variant); margin-left: 4px; }
+.up-next .game-btn { background: var(--game); }
+@media (prefers-color-scheme: dark) { .up-next .game-btn { color: #10201A; } }
+
+.all-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px; }
+.all-done-mark { width: 60px; height: 60px; border-radius: 30px; display: grid; place-items: center; background: color-mix(in srgb, var(--hit) 18%, transparent); color: var(--hit); }
+.all-done h2 { font: 700 26px/1.2 var(--font-display); }
+.all-done-points { font: 800 44px/1 var(--font-display); color: var(--primary); font-variant-numeric: tabular-nums; margin: 4px 0 8px; }
+
+.card.flush { padding: 0; overflow: hidden; }
+.game-rows { list-style: none; margin: 0; }
+.game-row + .game-row { border-top: 1px solid var(--outline-variant); }
+.game-row > button {
+  width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px 14px;
+  border: 0; background: transparent; position: relative;
+}
+.game-row > button:hover { background: color-mix(in srgb, var(--on-surface) 4%, transparent); }
+.game-row .game-text strong { font-size: 17px; }
+.game-row .game-text > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.game-row.done .game-icon { background: color-mix(in srgb, var(--game) 16%, transparent); color: var(--game); }
+.game-row .cta { padding: 8px 16px; }
+.game-row.midway .cta { background: transparent; color: var(--game); box-shadow: inset 0 0 0 1.5px var(--game); }
+.row-points { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 700 17px var(--font-display); font-variant-numeric: tabular-nums; }
+
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.card-head .card-title { margin: 0; }
+.still-to-play { padding: 10px 4px 0; }

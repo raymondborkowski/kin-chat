@@ -1,7 +1,7 @@
 // Kin-Chat's daily games on the web: sign in, join a group, then Today, League and Me (and switch groups).
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import {
-  wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays,
+  wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays, ordinal,
 } from './core.js';
 import {
   state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
@@ -213,20 +213,98 @@ function gameState(id) {
   return closestTyped() ? { status: 'midway', line: 'Answer typed, not locked' } : { status: 'fresh' };
 }
 
-function GameCard({ game }) {
-  const st = gameState(game.id);
-  const number = state.puzzles[game.id]?.number;
-  const cta = { fresh: 'Play', midway: 'Continue', done: 'See results', missing: 'Soon' }[st.status];
-  return html`<li class=${`game-card g-${game.id} ${st.status}`}>
-    <button onClick=${() => st.status !== 'missing' && openGame(game.id)} disabled=${st.status === 'missing'}
-        aria-label=${`${game.title}${number ? `, No. ${number}` : ''}. ${st.line || game.pitch}. ${cta}`}>
-      <span class="game-icon"><${GameIcon} game=${game} /></span>
-      <span class="game-text">
-        <strong>${game.title}${number != null && html` <small>No. ${number}</small>`}</strong>
-        <span>${st.line || game.pitch}</span>
+/** Days in a row I've played at least one of the group's games. */
+function myStreak() {
+  const s = state;
+  const on = gamesOn();
+  const days = new Set([
+    ...(on.includes('word') ? s.word.filter((r) => r.person_id === s.me.id).map((r) => r.day) : []),
+    ...s.daily.filter((r) => r.person_id === s.me.id && on.includes(r.game)).map((r) => r.day),
+  ]);
+  let day = days.has(s.today) ? s.today : addDays(s.today, -1);
+  let n = 0;
+  while (days.has(day)) { n++; day = addDays(day, -1); }
+  return n;
+}
+
+/** Today's board across every game the group has on: points and games played, never grids or answers. */
+function todayBoard() {
+  const s = state;
+  const on = gamesOn();
+  const rows = new Map();
+  const add = (id, points) => {
+    const row = rows.get(id) || { id, points: 0, played: 0 };
+    row.points += points; row.played++;
+    rows.set(id, row);
+  };
+  if (on.includes('word')) for (const r of leagueWord().filter((r) => r.day === s.today)) add(r.person_id, wordPoints(r));
+  for (const r of leagueDaily().filter((r) => r.day === s.today)) add(r.person_id, r.score || 0);
+  const list = [...rows.values()].sort((a, b) => b.points - a.points || b.played - a.played || nameOf(a.id).localeCompare(nameOf(b.id)));
+  list.forEach((r, i) => { const p = list[i - 1]; r.rank = p && p.points === r.points && p.played === r.played ? p.rank : i + 1; });
+  return list;
+}
+
+/** The game to play next: anything half-done first, then the first not started, in the group's order. */
+const nextGame = (plan) => plan.find((g) => g.state.status === 'midway') || plan.find((g) => g.state.status === 'fresh');
+
+function ProgressRow({ plan }) {
+  const done = plan.filter((g) => g.state.status === 'done').length;
+  const points = plan.reduce((t, g) => t + (g.state.status === 'done' ? g.state.points || 0 : 0), 0);
+  const streak = myStreak();
+  return html`<section class="card progress-card" aria-label=${`${done} of ${plan.length} played, ${points} points today`}>
+    <span class="progress-ring" style=${`--p:${plan.length ? done / plan.length : 0}`} aria-hidden="true"><span>${done}/${plan.length}</span></span>
+    <span class="progress-text">
+      <strong>${done === plan.length ? 'All played today' : `${done} of ${plan.length} played`}</strong>
+      <span class="progress-meta">
+        <span class=${points ? 'pts' : ''}>+${points} today</span>
+        ${streak > 0 && html`<span class="streak" aria-label=${`${streak}-day streak`}>🔥 ${streak} ${streak === 1 ? 'day' : 'days'}</span>`}
       </span>
+    </span>
+    <${Countdown} label="New in" seconds=${false} />
+  </section>`;
+}
+
+function UpNext({ game, st }) {
+  const number = state.puzzles[game.id]?.number;
+  const midway = st.status === 'midway';
+  return html`<section class=${`card up-next g-${game.id}`} aria-labelledby="up-next-title">
+    <div class="up-next-head">
+      <span class="game-icon big"><${GameIcon} game=${game} size=${game.emoji ? 34 : 30} /></span>
+      <span>
+        <span class="eyebrow up-next-eyebrow">${midway ? 'Pick up where you left off' : 'Up next'}</span>
+        <h2 id="up-next-title">${game.title}${number != null && html` <small>No. ${number}</small>`}</h2>
+      </span>
+    </div>
+    <p class="muted">${midway ? st.line : game.pitch}</p>
+    <button class="btn filled big wide game-btn" onClick=${() => openGame(game.id)}>${midway ? 'Continue' : 'Play'}</button>
+  </section>`;
+}
+
+function AllDone({ plan }) {
+  const board = todayBoard();
+  const mine = board.find((r) => r.id === state.me.id);
+  const points = plan.reduce((t, g) => t + (g.state.points || 0), 0);
+  const place = mine && board.length > 1 ? (mine.rank === 1 ? 'Top of the group today' : `${ordinal(mine.rank)} of ${board.length} in the group today`) : null;
+  return html`<section class="card all-done" aria-labelledby="all-done-title">
+    <span class="all-done-mark" aria-hidden="true"><${Icon} name="check" size=${36} /></span>
+    <h2 id="all-done-title">All ${plan.length} done</h2>
+    <p class="muted">${place ? `${place}. ` : ''}New puzzles at midnight.</p>
+    <p class="all-done-points" aria-label=${`${points} points today`}>+${points}</p>
+    <button class="btn outlined wide" onClick=${() => openTab('league')}>See the League</button>
+  </section>`;
+}
+
+function GameRow({ game, st }) {
+  const number = state.puzzles[game.id]?.number;
+  const cta = { fresh: 'Play', midway: 'Continue', done: 'Results', missing: 'Soon' }[st.status];
+  const line = st.status === 'done' ? st.line.replace(/ · \+\d+$/, '') : st.line || game.pitch;
+  return html`<li class=${`game-row g-${game.id} ${st.status}`}>
+    <button onClick=${() => st.status !== 'missing' && openGame(game.id)} disabled=${st.status === 'missing'}
+        aria-label=${`${game.title}${number ? `, No. ${number}` : ''}. ${line}${st.status === 'done' ? `. ${st.points} points` : ''}. ${cta}`}>
+      <span class="game-icon"><${GameIcon} game=${game} /></span>
+      <span class="game-text"><strong>${game.title}</strong><span>${line}</span></span>
       ${st.status === 'done'
-        ? html`<span class="done-mark"><${Icon} name="check" size=${28} /></span>`
+        ? html`<span class="row-points">+${st.points}<span class="done-mark"><${Icon} name="check" size=${20} /></span></span>`
         : html`<span class="cta">${cta}</span>`}
     </button>
   </li>`;
@@ -234,42 +312,28 @@ function GameCard({ game }) {
 
 function GroupTodayBoard() {
   const s = state;
-  const word = leagueWord().filter((r) => r.day === s.today);
-  const daily = leagueDaily().filter((r) => r.day === s.today);
-  const ids = [...new Set([...word, ...daily].map((r) => r.person_id))];
-  const on = gamesOn();
-  const iPlayed = { word: !!myWord(), groups: !!myDaily('groups'), closest: !!myDaily('closest') };
-  const extras = EXTRA_GAMES.filter((x) => on.includes(x.id));
-  for (const x of extras) iPlayed[x.id] = !!myDaily(x.id);
-  const rows = ids.map((id) => {
-    const w = word.find((r) => r.person_id === id);
-    const g = daily.find((r) => r.person_id === id && r.game === 'groups');
-    const c = daily.find((r) => r.person_id === id && r.game === 'closest');
-    const more = Object.fromEntries(extras.map((x) => [x.id, daily.find((r) => r.person_id === id && r.game === x.id)]));
-    const total = (w ? wordPoints(w) : 0) + daily.filter((r) => r.person_id === id && on.includes(r.game)).reduce((t, r) => t + (r.score || 0), 0);
-    return { id, w, g, c, more, total };
-  }).sort((a, b) => (a.id === s.me.id ? -1 : b.id === s.me.id ? 1 : nameOf(a.id).localeCompare(nameOf(b.id))));
-  const cell = (played, label, points, mine, detail) => html`<span class=${`today-cell ${played ? '' : 'empty'}`}>
-    <span class="cell-label">${label}</span>
-    ${played ? (mine ? detail : html`<span class="hidden-grid" title="Play it to see">✓</span>`) : html`<span class="dash">–</span>`}
-    ${played && html`<span class="cell-points">+${points}</span>`}
-  </span>`;
+  const board = todayBoard();
+  const games = groupGames().length;
+  const played = new Set(board.map((r) => r.id));
+  const since = addDays(s.today, -14);
+  const recent = new Set([...leagueWord(), ...leagueDaily()].filter((r) => r.day >= since && r.day < s.today).map((r) => r.person_id));
+  const waiting = [...recent].filter((id) => !played.has(id) && id !== s.me.id && person(id));
+  const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
   return html`<section class="card group-board" aria-labelledby="group-board-title">
-    <h2 id="group-board-title" class="card-title">The group today</h2>
-    ${!rows.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
-    <ul class="list">
-      ${rows.map((r) => html`<li class=${`list-row board-row-person ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
-        <${Avatar} person=${person(r.id)} size=${40} />
-        <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.total} ${r.total === 1 ? 'point' : 'points'} today</small></span>
-        <span class="today-cells">
-          ${on.includes('word') && cell(r.w, 'Word', r.w && wordPoints(r.w), iPlayed.word, r.w && html`<${MiniGrid} grid=${r.w.grid} size=${5} />`)}
-          ${on.includes('groups') && cell(r.g, 'Groups', r.g?.score, iPlayed.groups, r.g && html`<${MiniGrid} grid=${r.g.detail} kind="groups" size=${5} />`)}
-          ${on.includes('closest') && cell(r.c, 'Closest', r.c?.score, iPlayed.closest, r.c && html`<span class="guess">${closestFormat(Number(r.c.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`)}
-          ${extras.map((x) => { const row = r.more[x.id]; return cell(row, x.short, row?.score, iPlayed[x.id], row && (x.cell?.(row, s.puzzles[x.id]) || html`<span class="guess">✓</span>`)); })}
-        </span>
+    <div class="card-head">
+      <h2 id="group-board-title" class="card-title">The group today</h2>
+      <button class="btn text" onClick=${() => openTab('league')}>League</button>
+    </div>
+    ${!board.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
+    <ol class="list">
+      ${board.map((r) => html`<li class=${`list-row ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
+        <span class="rank" aria-label=${`Rank ${r.rank}`}>${medal(r.rank) || r.rank}</span>
+        <${Avatar} person=${person(r.id)} size=${38} />
+        <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.played} of ${games} ${games === 1 ? 'game' : 'games'}</small></span>
+        <span class="list-trailing big-points">${r.points}<small>${r.points === 1 ? 'pt' : 'pts'}</small></span>
       </li>`)}
-    </ul>
-    ${rows.length > 0 && html`<p class="fine-print">Grids and guesses show once you've played that game.</p>`}
+    </ol>
+    ${waiting.length > 0 && html`<p class="muted small still-to-play">Still to play: ${waiting.slice(0, 3).map(nameOf).join(', ')}${waiting.length > 3 ? ` and ${waiting.length - 3} more` : ''}</p>`}
   </section>`;
 }
 
@@ -277,8 +341,9 @@ function Today() {
   const s = useStore();
   const [picking, setPicking] = useState(false);
   const date = dayDate(s.today).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const games = groupGames();
-  const done = games.filter((g) => gameState(g.id).status === 'done').length;
+  const plan = groupGames().map((g) => ({ game: g, state: gameState(g.id) }));
+  const next = nextGame(plan);
+  const rest = plan.filter((g) => g !== next);
   return html`<main class="tab-page" id="main">
     <header class="page-head">
       <button class="group-chip" aria-haspopup="dialog" aria-label=${`${s.family?.name}. Switch group`} onClick=${() => setPicking(true)}>
@@ -288,11 +353,12 @@ function Today() {
       <h1>Today</h1>
       <p class="muted">${date}</p>
     </header>
-    <div class="today-summary">
-      <span class="progress-ring" style=${`--p:${done / games.length}`} aria-label=${`${done} of ${games.length} played`}><span>${done}/${games.length}</span></span>
-      <${Countdown} label="New puzzles in" seconds=${false} />
-    </div>
-    <ul class="game-cards">${games.map((g) => html`<${GameCard} game=${g} key=${g.id} />`)}</ul>
+    <${ProgressRow} plan=${plan} />
+    ${next ? html`<${UpNext} game=${next.game} st=${next.state} key=${next.game.id} />` : plan.length > 0 && html`<${AllDone} plan=${plan} />`}
+    ${rest.length > 0 && html`<section aria-labelledby="games-title">
+      <h2 id="games-title" class="section-title">${next ? 'Also today' : "Today's games"}</h2>
+      <ul class="game-rows card flush">${rest.map((g) => html`<${GameRow} game=${g.game} st=${g.state} key=${g.game.id} />`)}</ul>
+    </section>`}
     <${InstallCard} dismissible=${true} />
     <${GroupTodayBoard} />
     <${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />

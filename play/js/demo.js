@@ -143,7 +143,8 @@ export const demo = {
   async puzzles(day) {
     const days = await puzzlesFile();
     const entry = days.find((d) => d.day === day) || days[0];
-    return { word: entry.word, groups: entry.groups, closest: entry.closest };
+    const { day: _, ...games } = entry;
+    return games;
   },
 
   /** Like the server: my results count in every group I'm in, for the games that group has on. */
