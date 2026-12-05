@@ -181,6 +181,8 @@ async function seedPlaysC(today, days, people, salt) {
     });
   }
   return daily;
+}
+
 // Emoji Riddle, Word Ladder, Two Truths and Scramble: results with plays (what each person actually did),
 // against the same puzzle demo.puzzles(day) shows, so their games open in the "their game" sheet.
 
