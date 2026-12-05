@@ -1,6 +1,9 @@
 // Shared pieces: icons, app bars, avatars, mini grids, toasts, the countdown and bottom sheets.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { msToMidnight } from './core.js';
+import { msToMidnight, firstName } from './core.js';
+import {
+  state, useStore, gamesOn, onLeaderboards, leagueWord, leagueDaily, finishedToday, openTheirGame,
+} from './state.js';
 
 // Material Symbols (Apache 2.0), as plain paths.
 const PATHS = {
@@ -43,7 +46,7 @@ export const GoogleLogo = () => html`
     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
   </svg>`;
 
-/** Top app bar for a game: back, title and number, help. */
+/** Top app bar for a game: back, title and number, help. The group's people for the open game sit right under it. */
 export const GameBar = ({ title, subtitle, onBack, onHelp }) => html`
   <header class="game-bar">
     <button class="icon-btn" onClick=${onBack} aria-label="Back to Today"><${Icon} name="back" /></button>
@@ -54,7 +57,52 @@ export const GameBar = ({ title, subtitle, onBack, onHelp }) => html`
     ${onHelp
       ? html`<button class="icon-btn" onClick=${onHelp} aria-label="How to play"><${Icon} name="help" /></button>`
       : html`<span class="icon-btn-spacer"></span>`}
-  </header>`;
+  </header>
+  ${state.game && html`<${MembersStrip} game=${state.game} key=${state.game} />`}`;
+
+/**
+ * Who in the group has finished this game today, as a row of faces under the game's bar.
+ * The same people the boards show (not me, not kids without the app, not people remembered, not anyone off the leaderboards).
+ * Finished first, then by name. Tapping someone opens their game once I've finished mine.
+ */
+function MembersStrip({ game }) {
+  const s = useStore();
+  const [note, setNote] = useState(null);
+  const timer = useRef();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // A game the group doesn't play (one I play on my own) has nobody to show.
+  if (!s.me || !gamesOn().includes(game)) return null;
+  const rows = (game === 'word' ? leagueWord() : leagueDaily().filter((r) => r.game === game)).filter((r) => r.day === s.today);
+  const done = new Set(rows.map((r) => r.person_id));
+  const people = s.people
+    .filter((p) => p.id !== s.me.id && p.uses_app !== false && !p.in_memory && onLeaderboards(p.id))
+    .map((p) => ({ ...p, first: firstName(p.name), finished: done.has(p.id) }))
+    .sort((a, b) => b.finished - a.finished || a.first.localeCompare(b.first));
+  if (!people.length) return null;
+  const say = (text) => {
+    clearTimeout(timer.current);
+    setNote({ text, key: Date.now() });
+    timer.current = setTimeout(() => setNote(null), 2400);
+  };
+  const tap = (p) => {
+    if (!p.finished) return say(`${p.first} hasn't played this one yet.`);
+    if (!finishedToday(game)) return say(`Finish yours to see ${p.first}'s game.`);
+    openTheirGame(p.id, game, s.today);
+  };
+  return html`<div class="members-strip-wrap">
+    <ul class="members-strip" aria-label="Your group today">
+      ${people.map((p) => html`<li key=${p.id}>
+        <button class=${`member ${p.finished ? 'finished' : ''}`} onClick=${() => tap(p)}
+            aria-label=${`${p.first}, ${p.finished ? 'finished' : "hasn't played yet"}`}>
+          <span class="member-face"><${Avatar} person=${p} size=${38} />
+            ${p.finished && html`<span class="member-check" aria-hidden="true"><${Icon} name="check" size=${16} /></span>`}</span>
+          <span class="member-name">${p.first}</span>
+        </button>
+      </li>`)}
+    </ul>
+    <div class="members-note" role="status" aria-live="polite">${note && html`<span key=${note.key}>${note.text}</span>`}</div>
+  </div>`;
+}
 
 export const Avatar = ({ person, size = 40 }) => html`
   <span class="avatar" style=${`--size:${size}px`} aria-hidden="true">${person?.emoji || '🙂'}</span>`;

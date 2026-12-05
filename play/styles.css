@@ -828,3 +828,32 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .suggest-offer > p { font-size: 16px; }
 .switch-row small.switch-note { color: var(--primary); font-weight: 600; }
 @media (max-width: 400px) { .suggest-offer { margin-left: 0; } }
+
+/* ---------- The group's people under a game's bar ---------- */
+
+.members-strip-wrap { position: relative; flex: none; z-index: 5; }
+.members-strip {
+  display: flex; gap: 2px; overflow-x: auto; padding: 0 12px 4px; scrollbar-width: none;
+  list-style: none; margin: 0;
+}
+.members-strip::-webkit-scrollbar { display: none; }
+.members-strip li { flex: none; }
+.member {
+  min-width: 56px; min-height: 60px; padding: 2px 4px; border: 0; border-radius: 14px; background: transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--on-surface);
+}
+.member:hover { background: color-mix(in srgb, var(--on-surface) 6%, transparent); }
+.member > * { opacity: .4; }
+.member.finished > * { opacity: 1; }
+.member-face { position: relative; display: inline-grid; }
+.member-check {
+  position: absolute; right: -4px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface); color: var(--hit);
+}
+.member-name { font-size: 13px; font-weight: 600; line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.members-note { position: absolute; left: 0; right: 0; top: 100%; display: flex; justify-content: center; pointer-events: none; padding: 0 16px; }
+.members-note span {
+  margin-top: 2px; padding: 10px 16px; border-radius: 8px; background: var(--on-surface); color: var(--surface);
+  font-weight: 600; font-size: 15px; text-align: center; box-shadow: 0 4px 16px rgb(0 0 0 / .2);
+  animation: toast-in .25s var(--ease-spring);
+}

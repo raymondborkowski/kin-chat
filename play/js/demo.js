@@ -3,9 +3,9 @@
 import { dayKey, addDays, wordGrid, groupsScore, TIER_EMOJI, closestPoints, closestDetail } from './core.js';
 
 const KEY = 'kin.demo';
-// Grown-ups are signed in (and vote on new games); kids play on a parent's phone.
+// Grown-ups are signed in (and vote on new games); kids play on a parent's phone, without the app of their own.
 const person = (family_id) => (p) => ({
-  family_id, role: 'parent', leaderboards: null, in_memory: false, uses_app: true, user_id: p.kid ? null : `${p.id}-user`, ...p,
+  family_id, role: 'parent', leaderboards: null, in_memory: false, uses_app: true, user_id: p.kid ? null : `${p.id}-user`, ...(p.kid && { uses_app: false }), ...p,
 });
 
 /** Megan is in both groups: Joan organizes the Millers, Megan organizes College Friends. */
