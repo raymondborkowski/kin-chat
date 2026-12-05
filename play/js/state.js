@@ -209,14 +209,23 @@ async function save(write, row, list) {
   local.set('kin.unsaved', [...local.get('kin.unsaved', []), { list, row }]);
 }
 
-export function recordWord({ guesses, solved, grid }) {
+/** `play` is how I played (each game's own small JSON object), so friends can see my game once they've played. */
+const playText = (play) => (play == null ? null : JSON.stringify(play));
+
+export function recordWord({ guesses, solved, grid, play }) {
   if (myWord()) return;
-  save((r) => backend.saveWord(r), { person_id: state.me.id, day: state.today, family_id: state.me.family_id, guesses, solved, grid }, 'word');
+  save((r) => backend.saveWord(r), { person_id: state.me.id, day: state.today, family_id: state.me.family_id, guesses, solved, grid, play: playText(play) }, 'word');
 }
 
-export function recordDaily(game, score, detail) {
+export function recordDaily(game, score, detail, play) {
   if (myDaily(game)) return;
-  save((r) => backend.saveDaily(r), { person_id: state.me.id, day: state.today, game, family_id: state.me.family_id, score, detail }, 'daily');
+  save((r) => backend.saveDaily(r), { person_id: state.me.id, day: state.today, game, family_id: state.me.family_id, score, detail, play: playText(play) }, 'daily');
+}
+
+/** Someone's play for a result row, parsed; null for older rows and anything unreadable. */
+export function playOf(row) {
+  if (!row?.play) return null;
+  try { return typeof row.play === 'string' ? JSON.parse(row.play) : row.play; } catch { return null; }
 }
 
 /** Saves left over from being offline. Only the active group's: the server takes a row as me only there. */
@@ -248,6 +257,13 @@ export function closeGame() {
 
 /** Group settings open over the tabs, like a game. */
 export const openSettings = () => openGame('settings');
+
+/** Someone's game on a day, in a sheet over whatever's open (Today's board, a person's page, the League). */
+export const openTheirGame = (personId, game, day = state.today) => set({ theirGame: { personId, game, day } });
+export const closeTheirGame = () => set({ theirGame: null });
+/** A person's page: you vs them, day by day, each game tappable. */
+export const openPerson = (personId) => set({ personPage: personId });
+export const closePerson = () => set({ personPage: null });
 
 export function openTab(tab) {
   set({ tab, game: null });

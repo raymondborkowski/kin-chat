@@ -695,3 +695,35 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .person-game-detail .guess { max-width: none; }
 .detail-line { color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-game-points { flex: none; font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* ---------- Someone's game, and you vs them ---------- */
+.tappable { cursor: pointer; }
+.person-game.tappable { width: 100%; border: 0; background: transparent; text-align: left; padding: 2px 0; border-radius: 10px; font: inherit; color: inherit; }
+.person-game.tappable:hover { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+.go { flex: none; color: var(--on-surface-variant); font-size: 18px; width: 14px; text-align: center; }
+.vs-link { align-self: flex-start; padding: 0; min-height: 32px; }
+.their-game { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.their-game-title { display: flex; align-items: center; gap: 10px; }
+.their-game-title strong { font: 700 20px/1.2 var(--font-display); }
+.play-block { border-radius: 18px; padding: 12px 14px; background: var(--surface-container); display: flex; flex-direction: column; gap: 10px; }
+.play-head { display: flex; align-items: center; gap: 10px; }
+.play-head strong { flex: 1; font-size: 16px; }
+.play-head .points-pill { margin: 0; background: var(--game, var(--primary)); }
+.play-fallback { font-size: 15px; color: var(--on-surface-variant); }
+.person-page { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.person-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.vs-record { font: 700 28px var(--font-display); display: flex; flex-direction: column; align-items: center; }
+.vs-record small { font: 500 13px var(--font); color: var(--on-surface-variant); }
+.vs-day h3 { font: 600 15px var(--font-display); margin: 0 4px 6px; color: var(--on-surface-variant); }
+.vs-games { list-style: none; margin: 0; padding: 0; border-radius: 16px; overflow: hidden; background: var(--surface-container); }
+.vs-games li + li { border-top: 1px solid var(--outline-variant); }
+.vs-game { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+.vs-game:disabled { opacity: .7; }
+.vs-name { flex: 1; font-weight: 600; }
+.vs-pts { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font: 700 16px var(--font-display); background: var(--surface-high); font-variant-numeric: tabular-nums; }
+.vs-pts.win { background: var(--hit); color: #fff; }
+.vs-record span { display: block; }
+.vs-day h3 { display: flex; align-items: flex-end; justify-content: space-between; }
+.vs-cols { display: flex; gap: 10px; padding-right: 12px; font-size: 12px; }
+.vs-cols span { width: 32px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-cols span:last-child { width: 14px; }

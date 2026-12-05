@@ -163,9 +163,9 @@ export const live = {
   async results(since, meId, familyId) {
     const sb = await supabase();
     const [word, daily, mine] = await Promise.all([
-      sb.from('word_results').select('person_id, day, guesses, solved, grid').eq('family_id', familyId).gte('day', since),
-      sb.from('daily_results').select('person_id, day, game, score, detail').eq('family_id', familyId).gte('day', since),
-      sb.from('word_results').select('person_id, day, guesses, solved, grid').eq('person_id', meId),
+      sb.from('word_results').select('person_id, day, guesses, solved, grid, play').eq('family_id', familyId).gte('day', since),
+      sb.from('daily_results').select('person_id, day, game, score, detail, play').eq('family_id', familyId).gte('day', since),
+      sb.from('word_results').select('person_id, day, guesses, solved, grid, play').eq('person_id', meId),
     ]);
     return { word: must(word) || [], daily: must(daily) || [], myWords: must(mine) || [] };
   },
