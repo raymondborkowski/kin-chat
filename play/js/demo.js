@@ -8,7 +8,7 @@ const person = (family_id) => (p) => ({ ...p, family_id, role: 'parent', leaderb
 /** Megan is in both groups: Joan organizes the Millers, Megan organizes College Friends. */
 const GROUPS = [
   {
-    family: { id: 'demo-family', name: 'The Millers', emoji: '🏡', games: ['word', 'groups', 'closest'], organizer_id: 'demo-joan' },
+    family: { id: 'demo-family', name: 'The Millers', emoji: '🏡', games: ['word', 'groups', 'closest'], organizer_id: 'demo-joan', join_code: 'MILLER' },
     joined_at: '2026-06-01T12:00:00Z',
     people: [
       { id: 'demo-me', name: 'Megan', emoji: '🌻' },
@@ -20,7 +20,7 @@ const GROUPS = [
     ].map(person('demo-family')),
   },
   {
-    family: { id: 'demo-college', name: 'College Friends', emoji: '🎓', games: ['word', 'closest'], organizer_id: 'demo-me-college' },
+    family: { id: 'demo-college', name: 'College Friends', emoji: '🎓', games: ['word', 'closest'], organizer_id: 'demo-me-college', join_code: 'COLLEGE' },
     joined_at: '2026-03-01T12:00:00Z',
     people: [
       { id: 'demo-me-college', name: 'Megan', emoji: '🌻' },
@@ -240,11 +240,12 @@ function seedPlaysB(person_id, day, entry, i, r) {
 }
 
 /** A group with any changes made in its settings on this device. */
+const allGroups = () => [...GROUPS, ...(load().created || [])];
 const groupOf = (id) => {
-  const g = GROUPS.find((x) => x.family.id === id);
+  const g = allGroups().find((x) => x.family.id === id);
   return { ...g, family: { ...g.family, ...load().edits?.[id] } };
 };
-const myGroups = () => GROUPS.filter((g) => !(load().left || []).includes(g.family.id)).map((g) => groupOf(g.family.id));
+const myGroups = () => allGroups().filter((g) => !(load().left || []).includes(g.family.id)).map((g) => groupOf(g.family.id));
 
 export const demo = {
   demo: true,
@@ -267,6 +268,16 @@ export const demo = {
     return ME_IDS[0];
   },
   async acceptInvite() { return this.joinWithCode(); },
+  /** A new pretend group with just me in it, kept on this device. */
+  async createGroup({ groupName, myName, emoji }) {
+    const s = load();
+    const id = `demo-new-${(s.created || []).length + 1}`;
+    const me = person(id)({ id: `${id}-me`, name: myName.trim(), emoji: '🌻' });
+    const group = { family: { id, name: groupName.trim(), emoji: emoji || null, games: ['word', 'groups', 'closest'], organizer_id: me.id, join_code: 'DEMO42' },
+      joined_at: new Date().toISOString(), people: [me] };
+    save({ ...s, joined: true, created: [...(s.created || []), group] });
+    return id;
+  },
   async memberships() {
     if (!load().joined) return [];
     return myGroups().sort((a, b) => b.joined_at.localeCompare(a.joined_at))

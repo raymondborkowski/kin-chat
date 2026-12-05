@@ -6,7 +6,7 @@ import {
 import {
   state, set, useStore, boot, refresh, flushUnsaved, joined, cancelJoin, switchGroup, reloadGroups, backend, isDemo, local,
   person, nameOf, leagueWord, leagueDaily, myWord, myDaily, openGame, closeGame, openTab, openSettings, gamesOn, isOrganizer,
-  openTheirGame, closeTheirGame, openPerson, closePerson, playOf, boardWord, boardDaily, finishedToday,
+  openTheirGame, closeTheirGame, openPerson, closePerson, playOf, boardWord, boardDaily, finishedToday, created,
 } from './state.js';
 import { friendly } from './backend.js';
 import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown, Sheet, useToast } from './ui.js';
@@ -132,11 +132,12 @@ function InstallOffer() {
   const kind = installKind(s);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!kind || local.get('install.offered', false)) return;
+    // Not on top of another sheet, and not right after starting a group (inviting people comes first).
+    if (!kind || s.inviting || s.justCreated || local.get('install.offered', false)) return;
     // A moment after Today appears, so it doesn't land on top of the page loading.
     const t = setTimeout(() => { local.set('install.offered', true); setOpen(true); }, 1200);
     return () => clearTimeout(t);
-  }, [kind]);
+  }, [kind, s.inviting, s.justCreated]);
   return html`<${InstallBanner} onSteps=${() => setOpen(true)} />
     <${InstallSheet} open=${open && !!kind} onClose=${() => setOpen(false)} kind=${kind} />`;
 }
@@ -238,6 +239,8 @@ function Join() {
     ? html`<button class="btn text" onClick=${cancelJoin}>Back to ${s.family?.name || 'my group'}</button>`
     : html`<${SignedInAs} onSignOut=${signOut} />`;
 
+  if (s.starting) return html`<${StartGroup} />`;
+
   if (s.invite) {
     return html`<main class="onboarding" id="main">
       <${Brand}><p class="lead">${preview ? `Welcome, ${preview.person_name}! ${preview.family_name} is waiting.` : 'Welcome! Your group is waiting.'}</p></${Brand}>
@@ -271,8 +274,79 @@ function Join() {
         ${homes ? 'Join and play' : 'Next'}</button>
       ${error && html`<p class="error" role="alert">${error}</p>`}
     </form>
+    ${!s.code && html`<div class="or-start">
+      <span class="muted">No code?</span>
+      <button class="btn outlined wide" onClick=${() => set({ starting: true })}><${Icon} name="add" /> Start a new group</button>
+    </div>`}
     ${footer}
   </main>`;
+}
+
+const START_EMOJI = ['🏡', '❤️', '🎓', '🎉', '⚽️', '☕️', '🌻', '🎲'];
+
+/** Starting a group of my own: what it's called and who I am in it. I'm its organizer. */
+function StartGroup() {
+  const s = useStore();
+  const meta = s.user?.user_metadata || {};
+  const [name, setName] = useState(s.me?.name || meta.given_name || firstName(meta.full_name || meta.name || ''));
+  const [group, setGroup] = useState('');
+  const [emoji, setEmoji] = useState('🏡');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const start = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try { await created(await backend.createGroup({ groupName: group, myName: name, emoji })); } catch (err) { setError(friendly(err)); setBusy(false); }
+  };
+  const back = () => set({ starting: false });
+  return html`<main class="onboarding join" id="main">
+    <${Brand}><p class="lead">Start a group for your family or friends. You'll get a link to invite them.</p></${Brand}>
+    <form class="join-form" onSubmit=${start}>
+      <label class="field"><span>Your name</span>
+        <input value=${name} onInput=${(e) => setName(e.currentTarget.value)} autocomplete="given-name" required maxlength="60" /></label>
+      <label class="field"><span>Group name</span>
+        <input value=${group} onInput=${(e) => setGroup(e.currentTarget.value)} required maxlength="40" placeholder="The Millers, College Friends…" /></label>
+      <fieldset class="field emoji-pick"><legend>Pick an emoji</legend>
+        <div class="emoji-row">${START_EMOJI.map((x) => html`<button type="button" class=${`emoji-choice ${emoji === x ? 'on' : ''}`}
+            aria-pressed=${emoji === x} aria-label=${x} onClick=${() => setEmoji(x)}>${x}</button>`)}</div>
+      </fieldset>
+      <button class="btn filled wide big" type="submit" disabled=${busy || !name.trim() || !group.trim()}>${busy ? 'Starting…' : 'Start the group'}</button>
+      ${error && html`<p class="error" role="alert">${error}</p>`}
+    </form>
+    <button class="btn text" onClick=${back}>${s.adding ? 'Back' : 'I have a code from an invite'}</button>
+    ${s.adding && html`<button class="btn text" onClick=${() => { back(); cancelJoin(); }}>Back to ${s.family?.name || 'my group'}</button>`}
+  </main>`;
+}
+
+const inviteLink = (family) => `https://raymondborkowski.github.io/kin-chat/join.html?code=${encodeURIComponent(family?.join_code || '')}`;
+
+/** Invite people: the group's link and code, to share or copy. Opens by itself right after starting a group. */
+function InviteSheet() {
+  const s = useStore();
+  const [toastView, toast] = useToast();
+  const f = s.family;
+  if (!s.inviting || !f) return null;
+  const link = inviteLink(f);
+  const message = `Come play the daily puzzles with ${f.name} on Kin-Chat! ${link}`;
+  const share = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: `Join ${f.name} on Kin-Chat`, text: message }); return; }
+      await navigator.clipboard.writeText(message); toast('Invite copied. Paste it in a text or chat.');
+    } catch { /* closed the share sheet */ }
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { toast(link); } };
+  return html`<${Sheet} open=${true} onClose=${() => set({ inviting: false })} title="Invite people" done="Done">
+    <div class="invite-sheet">
+      <span class="invite-emoji" aria-hidden="true">${groupEmoji(f)}</span>
+      <h2 class="sheet-title">Invite people to ${f.name}</h2>
+      <p class="muted">Anyone with the link can join: iPhone users get the app, everyone else plays right in their browser.</p>
+      ${f.join_code ? html`<p class="invite-code" aria-label=${`Group code ${f.join_code.split('').join(' ')}`}>${f.join_code}</p>
+        <button class="btn filled big wide" onClick=${share}><${Icon} name="share" size=${20} /> Share invite</button>
+        <button class="btn outlined wide" onClick=${copy}>Copy link</button>`
+        : html`<p class="muted">This group's code isn't available. Ask its organizer for an invite.</p>`}
+    </div>
+    ${toastView}
+  </${Sheet}>`;
 }
 
 const SignedInAs = ({ onSignOut }) => html`<p class="fine-print">Signed in as ${state.user?.email || 'you'}.
@@ -493,6 +567,8 @@ function Today() {
         <span aria-hidden="true">${groupEmoji(s.family)}</span><span class="group-chip-name">${s.family?.name || 'Your group'}</span>
         <${Icon} name="expand" size=${20} />
       </button>
+      <button class="icon-btn invite-btn" aria-label=${`Invite people to ${s.family?.name || 'this group'}`} onClick=${() => set({ inviting: true })}>
+        <${Icon} name="group" size=${22} /></button>
       <h1>Today</h1>
       <p class="muted">${date}</p>
     </header>
@@ -532,8 +608,12 @@ function GroupPicker({ open, onClose }) {
       })}
     </ul>
     <div class="menu-list">
+      <button class="menu-row" onClick=${then(() => set({ inviting: true }))}>
+        <${Icon} name="share" /><span>Invite people to ${s.family?.name || 'this group'}</span></button>
+      <button class="menu-row" onClick=${then(() => set({ phase: 'join', adding: true, starting: true }))}>
+        <${Icon} name="add" /><span>Start a new group</span></button>
       <button class="menu-row" onClick=${then(() => set({ phase: 'join', adding: true }))}>
-        <${Icon} name="add" /><span>Join another group with a code</span></button>
+        <${Icon} name="group" /><span>Join another group with a code</span></button>
       <button class="menu-row" onClick=${then(openSettings)}>
         <${Icon} name="settings" /><span>Group settings</span></button>
     </div>
@@ -895,7 +975,7 @@ function App() {
   if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} /><${PersonSheet} /><${TheirGameSheet} />`;
   const Page = { today: Today, league: League, me: Me }[s.tab];
   return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
-    <${PersonSheet} /><${TheirGameSheet} /></div>`;
+    <${PersonSheet} /><${TheirGameSheet} /><${InviteSheet} /></div>`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

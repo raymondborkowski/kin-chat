@@ -14,6 +14,8 @@ export const state = {
   user: null,
   groups: [], // every group I'm in, newest first: [{ me, family }]
   adding: false, // joining another group from inside the app
+  starting: false, // starting a new group instead of joining one
+  inviting: false, // the Invite people sheet
   me: null, // my person in the active group
   family: null, // the active group
   people: [],
@@ -182,7 +184,7 @@ export function forgetInvite() {
   sessionStorage.removeItem('kin.code');
   sessionStorage.removeItem('kin.invite');
   if (location.search && !isDemo) history.replaceState(history.state, '', location.pathname);
-  set({ code: '', invite: '', adding: false });
+  set({ code: '', invite: '', adding: false, starting: false });
 }
 
 /** Just joined a group (`personId` is me there): open it. */
@@ -192,6 +194,15 @@ export async function joined(personId) {
   const groups = await backend.memberships(state.user);
   local.set(GROUP_KEY, groups.find((g) => g.me.id === personId)?.family.id ?? groups[0]?.family.id);
   await boot();
+}
+
+/** Just started a group: open it, and offer to invite people. */
+export async function created(familyId) {
+  forgetInvite();
+  set({ phase: 'loading', starting: false });
+  local.set(GROUP_KEY, familyId);
+  await boot();
+  set({ inviting: true, justCreated: true });
 }
 
 /** Back from "join another group" to the one I was looking at. */

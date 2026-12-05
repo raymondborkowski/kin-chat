@@ -38,7 +38,7 @@ export function friendly(error) {
   return (known.find(([re]) => re.test(text)) || [null, 'Something went wrong. Please try again.'])[1];
 }
 
-const FAMILY = 'id, name, emoji, games, organizer_id';
+const FAMILY = 'id, name, emoji, games, organizer_id, join_code';
 
 function must({ data, error }) {
   if (error) throw error;
@@ -112,6 +112,15 @@ export const live = {
       code: code.trim(), my_name: name.trim(),
       p_household_id: householdId || null, p_household_name: householdId ? null : householdName.trim(),
     }));
+  },
+
+  /** Starts a group with me in it (and its organizer); returns the new group's id. */
+  async createGroup({ groupName, myName, emoji }) {
+    const sb = await supabase();
+    const first = myName.trim().split(/\s+/)[0];
+    const familyId = must(await sb.rpc('create_family', { family_name: groupName.trim(), household_name: `${first}'s`, my_name: myName.trim() }));
+    if (emoji) must(await sb.rpc('update_group', { p_family: familyId, p_name: null, p_emoji: emoji, p_games: null }));
+    return familyId;
   },
 
   /** My new person's id, or false if the link expired or was used; throws for anything else. */
