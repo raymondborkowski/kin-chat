@@ -12,7 +12,7 @@ import {
 useStyles('truths');
 
 const ROUNDS = 5;
-const TINT = {
+export const TINT = {
   animals: 'brown', ocean: 'cyan', space: 'indigo', food: 'orange', body: 'red', history: 'orange', geography: 'teal',
   science: 'purple', sports: 'green', screen: 'purple', music: 'pink', tech: 'blue', words: 'indigo', inventions: 'orange', nature: 'green',
 };
@@ -62,7 +62,8 @@ function TruthsGame() {
     setAnnounce(`${got ? 'You spotted the fake!' : 'Fooled you! That one\'s true.'} The fake: ${card.statements[card.lie]} ${card.why}`);
     if (picks.length === ROUNDS) {
       const n = picks.filter((pk, i) => pk === cards[i].lie).length;
-      recordDaily('truths', score(n), marks(picks, cards));
+      // `play` (TruthsPlay in Kin/PlayTruths.swift): the statement picked each round, by its place as shown.
+      recordDaily('truths', score(n), marks(picks, cards), { picks });
     }
   };
 

@@ -7,7 +7,7 @@ import { useStore, myDaily, recordDaily, closeGame } from '../state.js';
 import { Icon, useToast, Sheet, vibrate, reducedMotion } from '../ui.js';
 import {
   RIGHT, WRONG, HINT, GAVE_UP, useStyles, loadProgress, saveProgress, countOf, Chip, TrioBar, Headline, ShareCard,
-  NextPuzzle, TrioGroupToday, useHelp, TrioHelp, Announcer, TrioMarks,
+  NextPuzzle, TrioGroupToday, useHelp, TrioHelp, Announcer, TrioMarks, marksOf,
 } from './trio.js';
 
 useStyles('emoji');
@@ -61,8 +61,27 @@ function cheer(points, solved) {
 
 const progress = () => {
   const saved = loadProgress('emoji');
-  return { marks: typeof saved?.marks === 'string' ? saved.marks : '', guesses: Array.isArray(saved?.guesses) ? saved.guesses : [] };
+  return {
+    marks: typeof saved?.marks === 'string' ? saved.marks : '', guesses: Array.isArray(saved?.guesses) ? saved.guesses : [],
+    answer: typeof saved?.answer === 'string' ? saved.answer : null,
+  };
 };
+
+/** What the result keeps in `play` (EmojiPlay in Kin/PlayEmoji.swift): every hint and guess, in order. */
+export function playFrom({ marks, guesses, answer }) {
+  const wrong = guesses[Symbol.iterator]();
+  const steps = [];
+  for (const m of marksOf(marks)) {
+    if (m === HINT) steps.push({ kind: 'hint' });
+    else if (m === WRONG) {
+      const text = wrong.next().value;
+      steps.push(text == null ? { kind: 'wrong' } : { kind: 'wrong', text: String(text).slice(0, 80) });
+    }
+    else if (m === RIGHT) steps.push(answer ? { kind: 'solved', text: answer.slice(0, 80) } : { kind: 'solved' });
+    else if (m.startsWith('🏳')) steps.push({ kind: 'gaveUp' });
+  }
+  return { steps };
+}
 
 function EmojiGame() {
   const s = useStore();
@@ -84,7 +103,7 @@ function EmojiGame() {
 
   const finish = (next, message) => {
     update(next);
-    recordDaily('emoji', score(tally(next.marks)), next.marks);
+    recordDaily('emoji', score(tally(next.marks)), next.marks, playFrom(next));
     input.current?.blur();
     flash(message);
     setTimeout(() => setShowResults(true), reducedMotion() ? 700 : 1400);
@@ -98,13 +117,13 @@ function EmojiGame() {
     if (matches(text, riddle)) {
       setTyped('');
       vibrate([10, 60, 10]);
-      return finish({ ...p, marks: p.marks + RIGHT }, t.wrong === 0 && t.hints === 0 ? 'Got it first try!' : 'Got it!');
+      return finish({ ...p, marks: p.marks + RIGHT, answer: text }, t.wrong === 0 && t.hints === 0 ? 'Got it first try!' : 'Got it!');
     }
     if (p.guesses.some((g) => normalize(g) === normalize(text))) return flash('Already tried that');
     setShake((n) => n + 1);
     vibrate([30, 40, 30]);
     setTyped('');
-    const next = { marks: p.marks + WRONG, guesses: [...p.guesses, text] };
+    const next = { ...p, marks: p.marks + WRONG, guesses: [...p.guesses, text] };
     if (tally(next.marks).over) return finish(next, 'Out of guesses');
     update(next);
     const remaining = MAX_GUESSES - tally(next.marks).wrong;

@@ -84,9 +84,67 @@ function seedResults(today, days, people, salt) {
       let guess = q.scoring === 'year' ? Math.min(2026, Math.round(q.answer + z * 12)) : q.answer * Math.exp(z * spread);
       if (q.scoring !== 'year') guess = Number(guess.toPrecision(2));
       daily.push({ person_id: p.id, day, game: 'closest', score: closestPoints(guess, q), detail: closestDetail(guess) });
+      daily.push(...seedPlaysB(p.id, day, days.find((d) => d.day === day) || days[0], i, rng(back * 53 + i * 29 + 3 + salt)));
     });
   }
   return { word, daily };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Emoji Riddle, Word Ladder, Two Truths and Scramble: results with plays (what each person actually did),
+// against the same puzzle demo.puzzles(day) shows, so their games open in the "their game" sheet.
+
+const DECOYS = ['Toy Story', 'Frozen', 'Jaws', 'Grease', 'Rocky', 'Cars', 'Big', 'Up'];
+
+function seedPlaysB(person_id, day, entry, i, r) {
+  const rows = [];
+  const row = (game, score, detail, play) => rows.push({ person_id, day, game, score, detail, play: JSON.stringify(play) });
+  // Emoji Riddle: straight in, a hint and a miss, or three misses and out.
+  const riddle = entry.emoji;
+  if (riddle) {
+    const style = Math.floor(r() * 4);
+    const steps = [];
+    if (style >= 1) steps.push({ kind: 'hint' });
+    if (style >= 2) steps.push({ kind: 'wrong', text: DECOYS[(i + style) % DECOYS.length] });
+    if (style === 3) steps.push({ kind: 'hint' }, { kind: 'wrong', text: DECOYS[(i + 5) % DECOYS.length] }, { kind: 'wrong', text: DECOYS[(i + 6) % DECOYS.length] });
+    else steps.push({ kind: 'solved', text: riddle.answer.toLowerCase() });
+    const mark = { hint: '💡', wrong: '🟥', solved: '🟩' };
+    const hints = steps.filter((s) => s.kind === 'hint').length, wrong = steps.filter((s) => s.kind === 'wrong').length;
+    row('emoji', style === 3 ? 0 : Math.max(1, 6 - hints - wrong), steps.map((s) => mark[s.kind]).join(''), { steps });
+  }
+  // Word Ladder: par, par after taking a step back, or giving up partway.
+  const ladder = entry.ladder;
+  if (ladder) {
+    const style = Math.floor(r() * 3), par = ladder.par;
+    if (style === 2) {
+      const steps = ladder.path.slice(1, 3);
+      row('ladder', 0, `Gave up after ${steps.length} steps, par ${par}`, { steps, gaveUp: true, tookBack: [ladder.path[3]] });
+    } else {
+      row('ladder', 6, `${par} steps, par ${par}`, style === 1 ? { steps: ladder.path.slice(1), gaveUp: false, tookBack: [ladder.path[2]] } : { steps: ladder.path.slice(1), gaveUp: false });
+    }
+  }
+  // Two Truths: right about two times in three.
+  const truths = entry.truths;
+  if (truths) {
+    const picks = truths.cards.map((c) => (r() < 0.66 ? c.lie : (c.lie + 1 + Math.floor(r() * 2)) % 3));
+    const right = picks.filter((pk, k) => pk === truths.cards[k].lie).length;
+    row('truths', right === 5 ? 6 : right, picks.map((pk, k) => (pk === truths.cards[k].lie ? '🟩' : '🟥')).join(''), { picks });
+  }
+  // Scramble: most words, a hint here and there, a wrong order or two.
+  const scramble = entry.scramble;
+  if (scramble) {
+    const words = scramble.ordered.map((word, k) => {
+      const solved = r() < 0.8, hint = r() < 0.3;
+      const w = { hint, solved };
+      if (solved) w.typed = word;
+      if (r() < 0.35) w.misses = [scramble.scrambles[k].split('').reverse().join('')];
+      return w;
+    });
+    const order = words.map((w, k) => (w.solved ? k : -1)).filter((k) => k >= 0).sort(() => r() - 0.5);
+    const solved = order.length;
+    row('scramble', solved >= 5 ? 6 : solved, words.map((w) => (w.solved ? (w.hint ? '🟨' : '🟩') : '⬜')).join(''), { words, order });
+  }
+  return rows;
 }
 
 /** A group with any changes made in its settings on this device. */
