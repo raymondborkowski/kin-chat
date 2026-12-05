@@ -65,6 +65,13 @@
   </div>
 </div>
 
+<!-- Android and everyone without an iPhone: the daily games in the browser. -->
+<div id="browser" hidden>
+  <a class="button" id="play" href="play/">Play in your browser</a>
+  <p class="small">Daily Word, Four Groups and Closest Wins with your family. Works on any phone; sign in with Google.</p>
+</div>
+<p class="small" id="browser-alt" hidden style="margin-top:20px">No iPhone handy? <a id="play-alt" href="play/">or play in the browser</a></p>
+
 <p id="no-code" class="small" hidden>This invite link is missing its code. Ask whoever invited you to send it again.</p>
 <p class="small" style="margin-top:36px"><a href="index.html">What is Kin-Chat?</a> · <a href="privacy.html">Privacy</a></p>
 </main>
@@ -73,7 +80,20 @@
   // A personal invite: the token only ever goes to the app, never anywhere else.
   const invite = (params.get("invite") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
   const code = (params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-  if (invite.length >= 16) {
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const playURL = "play/" + (invite.length >= 16 ? "?invite=" + invite : code.length >= 6 ? "?code=" + code : "");
+  document.getElementById("play").href = playURL;
+  document.getElementById("play-alt").href = playURL;
+  if (invite.length >= 16 || code.length >= 6) {
+    if (isIOS) document.getElementById("browser-alt").hidden = false;
+    else {
+      document.getElementById("browser").hidden = false;
+      document.querySelector(".lede").textContent = "Your family plays three little puzzles a day on Kin-Chat. Join them from your browser.";
+    }
+  }
+  if (!isIOS && (invite.length >= 16 || code.length >= 6)) {
+    document.getElementById("has-code").hidden = true;
+  } else if (invite.length >= 16) {
     document.getElementById("has-code").hidden = true;
     document.getElementById("has-invite").hidden = false;
     document.querySelector(".lede").textContent = "Someone in your family saved you a spot on Kin-Chat, for birthdays, wishlists and plans.";

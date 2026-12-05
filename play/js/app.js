@@ -1,0 +1,414 @@
+// Kin-Chat's daily games on the web: sign in, join the family, then Today, League and Me.
+import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
+import {
+  wordPoints, wordStats, standings, groupsSummary, closestFormat, firstName, dayDate, weekStart, addDays,
+} from './core.js';
+import {
+  state, set, useStore, boot, refresh, flushUnsaved, joined, backend, isDemo, local, person, nameOf,
+  leagueWord, leagueDaily, myWord, myDaily, openGame, openTab,
+} from './state.js';
+import { friendly } from './backend.js';
+import { Icon, GoogleLogo, Avatar, MiniGrid, Countdown } from './ui.js';
+import { WordGame } from './word.js';
+import { GroupsGame, groupsProgress } from './groups.js';
+import { ClosestGame, closestTyped } from './closest.js';
+
+// ---------------------------------------------------------------------------------------------
+// Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
+
+let installEvent = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; set({ canInstall: true }); });
+addEventListener('appinstalled', () => { installEvent = null; set({ canInstall: false }); });
+const standalone = () => matchMedia('(display-mode: standalone)').matches;
+
+async function install() {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice.catch(() => {});
+  installEvent = null;
+  set({ canInstall: false });
+}
+
+function InstallCard({ dismissible }) {
+  const s = useStore();
+  const [hidden, setHidden] = useState(() => dismissible && local.get('install.dismissed', false));
+  if (standalone() || hidden || !(s.canInstall || isDemo)) return null;
+  return html`<section class="card install-card" aria-labelledby="install-title">
+    <span class="install-icon"><${Icon} name="install" /></span>
+    <div>
+      <h2 id="install-title">Add Kin-Chat to your home screen</h2>
+      <p class="muted">Open today's puzzles in one tap, full screen, like any other app.</p>
+      <button class="btn filled" onClick=${install}>Add to home screen</button>
+    </div>
+    ${dismissible && html`<button class="icon-btn install-close" aria-label="Not now"
+        onClick=${() => { local.set('install.dismissed', true); setHidden(true); }}><${Icon} name="close" size=${20} /></button>`}
+  </section>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sign in and join
+
+function Brand({ children }) {
+  return html`<div class="brand">
+    <img src="icons/icon-192.png" width="88" height="88" alt="" class="brand-icon" />
+    <h1>Kin-Chat</h1>
+    ${children}
+  </div>`;
+}
+
+const GAMES = [
+  { id: 'word', title: 'Daily Word', icon: 'word', pitch: 'Five letters, six tries' },
+  { id: 'groups', title: 'Four Groups', icon: 'grid', pitch: '16 words, 4 hidden groups' },
+  { id: 'closest', title: 'Closest Wins', icon: 'target', pitch: 'One number. Guess closest.' },
+];
+
+function SignIn() {
+  const s = useStore();
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(s.error);
+  useEffect(() => { if (s.invite) backend.invitePreview(s.invite).then(setPreview).catch(() => {}); }, []);
+  const go = async () => {
+    setBusy(true); setError(null);
+    const query = s.invite ? `?invite=${encodeURIComponent(s.invite)}` : s.code ? `?code=${encodeURIComponent(s.code)}` : '';
+    try { await backend.signInWithGoogle(query + (isDemo ? `${query ? '&' : '?'}demo=1` : '')); } catch (e) { setError(friendly(e)); setBusy(false); }
+  };
+  return html`<main class="onboarding" id="main">
+    <${Brand}>
+      ${preview
+        ? html`<p class="lead">Hi ${preview.person_name}! ${preview.inviter_name || 'Your family'} invited you to play with ${preview.family_name}.</p>`
+        : html`<p class="lead">${s.code ? "You're invited to your family's daily puzzles." : 'Three little puzzles a day, with your family.'}</p>`}
+    </${Brand}>
+    <ul class="game-preview" aria-label="Today's games">
+      ${GAMES.map((g) => html`<li class=${`g-${g.id}`}><span class="game-icon"><${Icon} name=${g.icon} /></span>
+        <strong>${g.title}</strong><small>${g.pitch}</small></li>`)}
+    </ul>
+    <div class="signin-actions">
+      <button class="gsi-button" onClick=${go} disabled=${busy}>
+        <span class="gsi-logo"><${GoogleLogo} /></span>
+        <span class="gsi-text">${busy ? 'Opening Google…' : 'Continue with Google'}</span>
+      </button>
+      ${error && html`<p class="error" role="alert">${error}</p>`}
+      <p class="fine-print">Google only signs you in, so you can pick up on any phone. In the family you're the name you choose.
+        ${' '}<a href="../privacy.html">Privacy</a></p>
+    </div>
+  </main>`;
+}
+
+function Join() {
+  const s = useStore();
+  const meta = s.user?.user_metadata || {};
+  const [name, setName] = useState(meta.given_name || firstName(meta.full_name || meta.name || ''));
+  const [code, setCode] = useState(s.code);
+  const [homes, setHomes] = useState(null);
+  const [home, setHome] = useState('new');
+  const [homeName, setHomeName] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => { if (s.invite) backend.invitePreview(s.invite).then(setPreview).catch(() => {}); }, []);
+  const lookUp = async (c = code) => {
+    if (!c.trim()) return;
+    setBusy(true); setError(null);
+    try { const list = await backend.households(c); setHomes(list); setHome('new'); } catch (e) { setError(friendly(e)); }
+    setBusy(false);
+  };
+  useEffect(() => { if (s.code && !s.invite) lookUp(s.code); }, []);
+
+  const run = async (action) => {
+    setBusy(true); setError(null);
+    try { if ((await action()) !== false) return joined(); setError("That invite link has expired or was already used. Ask for a new one, or use the family code."); } catch (e) { setError(friendly(e)); }
+    setBusy(false);
+  };
+  const signOut = async () => { await backend.signOut(); set({ phase: 'signin', user: null }); };
+
+  if (s.invite) {
+    return html`<main class="onboarding" id="main">
+      <${Brand}><p class="lead">${preview ? `Welcome, ${preview.person_name}! Your family is waiting.` : 'Welcome! Your family is waiting.'}</p></${Brand}>
+      <div class="signin-actions">
+        <button class="btn filled wide big" disabled=${busy} onClick=${() => run(() => backend.acceptInvite(s.invite))}>
+          ${preview ? `Join as ${preview.person_name}` : 'Join my family'}</button>
+        ${error && html`<p class="error" role="alert">${error}</p>`}
+        <${SignedInAs} onSignOut=${signOut} />
+      </div>
+    </main>`;
+  }
+
+  return html`<main class="onboarding join" id="main">
+    <${Brand}><p class="lead">Almost there. Tell your family who you are.</p></${Brand}>
+    <form class="join-form" onSubmit=${(e) => { e.preventDefault(); if (!homes) return lookUp(); run(() => backend.joinWithCode(code, name, home === 'new' ? null : home, homeName || `${firstName(name)}'s`)); }}>
+      <label class="field"><span>Your name</span>
+        <input value=${name} onInput=${(e) => setName(e.currentTarget.value)} autocomplete="given-name" required maxlength="60" /></label>
+      ${!s.code && html`<label class="field"><span>Family code</span>
+        <input value=${code} onInput=${(e) => { setCode(e.currentTarget.value.toUpperCase()); setHomes(null); }}
+          autocapitalize="characters" autocomplete="off" required placeholder="From your invite link" /></label>`}
+      ${homes && html`<fieldset class="field homes">
+        <legend>Where do you live?</legend>
+        ${homes.map((h) => html`<label class="radio-row"><input type="radio" name="home" checked=${home === h.id} onChange=${() => setHome(h.id)} />
+          <span><strong>${h.name}</strong>${h.kids.length ? html`<small>with ${h.kids.join(', ')}</small>` : ''}</span></label>`)}
+        <label class="radio-row"><input type="radio" name="home" checked=${home === 'new'} onChange=${() => setHome('new')} />
+          <span><strong>A home of my own</strong></span></label>
+        ${home === 'new' && html`<input class="inline-input" aria-label="Name of your home" value=${homeName} placeholder=${`${firstName(name) || 'My'}'s`}
+          onInput=${(e) => setHomeName(e.currentTarget.value)} maxlength="60" />`}
+      </fieldset>`}
+      <button class="btn filled wide big" type="submit" disabled=${busy || !name.trim() || !code.trim()}>
+        ${homes ? 'Join and play' : 'Next'}</button>
+      ${error && html`<p class="error" role="alert">${error}</p>`}
+    </form>
+    <${SignedInAs} onSignOut=${signOut} />
+  </main>`;
+}
+
+const SignedInAs = ({ onSignOut }) => html`<p class="fine-print">Signed in as ${state.user?.email || 'you'}.
+  <button class="link" onClick=${onSignOut}>Use another account</button></p>`;
+
+// ---------------------------------------------------------------------------------------------
+// Today
+
+function gameState(id) {
+  const s = state;
+  if (!s.puzzles[id]) return { status: 'missing', line: 'Not ready yet' };
+  if (id === 'word') {
+    const r = myWord();
+    if (r) return { status: 'done', line: r.solved ? `Solved in ${r.guesses} · +${wordPoints(r)}` : 'Missed it · +0', points: wordPoints(r), grid: r.grid };
+    const n = local.get(`word.${s.today}.${s.me.id}`, []).length;
+    return n ? { status: 'midway', line: `${6 - n} ${6 - n === 1 ? 'guess' : 'guesses'} left` } : { status: 'fresh' };
+  }
+  if (id === 'groups') {
+    const r = myDaily('groups');
+    if (r) return { status: 'done', line: `${groupsSummary(r.detail).line} · +${r.score}`, points: r.score, grid: r.detail };
+    const p = groupsProgress(s.puzzles.groups);
+    if (!p.guesses.length) return { status: 'fresh' };
+    return { status: 'midway', line: p.found.length ? `${p.found.length} of 4 groups` : `${4 - p.mistakes} mistake${4 - p.mistakes === 1 ? '' : 's'} left` };
+  }
+  const r = myDaily('closest');
+  if (r) return { status: 'done', line: `Guessed ${closestFormat(Number(r.detail), s.puzzles.closest.question)} · +${r.score}`, points: r.score };
+  return closestTyped() ? { status: 'midway', line: 'Answer typed, not locked' } : { status: 'fresh' };
+}
+
+function GameCard({ game }) {
+  const st = gameState(game.id);
+  const number = state.puzzles[game.id]?.number;
+  const cta = { fresh: 'Play', midway: 'Continue', done: 'See results', missing: 'Soon' }[st.status];
+  return html`<li class=${`game-card g-${game.id} ${st.status}`}>
+    <button onClick=${() => st.status !== 'missing' && openGame(game.id)} disabled=${st.status === 'missing'}
+        aria-label=${`${game.title}${number ? `, No. ${number}` : ''}. ${st.line || game.pitch}. ${cta}`}>
+      <span class="game-icon"><${Icon} name=${game.icon} /></span>
+      <span class="game-text">
+        <strong>${game.title}${number != null && html` <small>No. ${number}</small>`}</strong>
+        <span>${st.line || game.pitch}</span>
+      </span>
+      ${st.status === 'done'
+        ? html`<span class="done-mark"><${Icon} name="check" size=${28} /></span>`
+        : html`<span class="cta">${cta}</span>`}
+    </button>
+  </li>`;
+}
+
+function GroupTodayBoard() {
+  const s = state;
+  const word = leagueWord().filter((r) => r.day === s.today);
+  const daily = leagueDaily().filter((r) => r.day === s.today);
+  const ids = [...new Set([...word, ...daily].map((r) => r.person_id))];
+  const iPlayed = { word: !!myWord(), groups: !!myDaily('groups'), closest: !!myDaily('closest') };
+  const rows = ids.map((id) => {
+    const w = word.find((r) => r.person_id === id);
+    const g = daily.find((r) => r.person_id === id && r.game === 'groups');
+    const c = daily.find((r) => r.person_id === id && r.game === 'closest');
+    const total = (w ? wordPoints(w) : 0) + (g?.score || 0) + (c?.score || 0);
+    return { id, w, g, c, total };
+  }).sort((a, b) => (a.id === s.me.id ? -1 : b.id === s.me.id ? 1 : nameOf(a.id).localeCompare(nameOf(b.id))));
+  const cell = (played, label, points, mine, detail) => html`<span class=${`today-cell ${played ? '' : 'empty'}`}>
+    <span class="cell-label">${label}</span>
+    ${played ? (mine ? detail : html`<span class="hidden-grid" title="Play it to see">✓</span>`) : html`<span class="dash">–</span>`}
+    ${played && html`<span class="cell-points">+${points}</span>`}
+  </span>`;
+  return html`<section class="card group-board" aria-labelledby="group-board-title">
+    <h2 id="group-board-title" class="card-title">The group today</h2>
+    ${!rows.length && html`<p class="muted">Nobody's played yet today. Be the first.</p>`}
+    <ul class="list">
+      ${rows.map((r) => html`<li class=${`list-row board-row-person ${r.id === s.me.id ? 'me' : ''}`} key=${r.id}>
+        <${Avatar} person=${person(r.id)} size=${40} />
+        <span class="list-text"><strong>${nameOf(r.id)}</strong><small>${r.total} ${r.total === 1 ? 'point' : 'points'} today</small></span>
+        <span class="today-cells">
+          ${cell(r.w, 'Word', r.w && wordPoints(r.w), iPlayed.word, r.w && html`<${MiniGrid} grid=${r.w.grid} size=${5} />`)}
+          ${cell(r.g, 'Groups', r.g?.score, iPlayed.groups, r.g && html`<${MiniGrid} grid=${r.g.detail} kind="groups" size=${5} />`)}
+          ${cell(r.c, 'Closest', r.c?.score, iPlayed.closest, r.c && html`<span class="guess">${closestFormat(Number(r.c.detail), s.puzzles.closest?.question || { scoring: 'relative' })}</span>`)}
+        </span>
+      </li>`)}
+    </ul>
+    ${rows.length > 0 && html`<p class="fine-print">Grids and guesses show once you've played that game.</p>`}
+  </section>`;
+}
+
+function Today() {
+  const s = useStore();
+  const date = dayDate(s.today).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const done = GAMES.filter((g) => gameState(g.id).status === 'done').length;
+  return html`<main class="tab-page" id="main">
+    <header class="page-head">
+      <p class="eyebrow">${s.family?.name || 'Your family'}</p>
+      <h1>Today</h1>
+      <p class="muted">${date}</p>
+    </header>
+    <div class="today-summary">
+      <span class="progress-ring" style=${`--p:${done / 3}`} aria-label=${`${done} of 3 played`}><span>${done}/3</span></span>
+      <${Countdown} label="New puzzles in" seconds=${false} />
+    </div>
+    <ul class="game-cards">${GAMES.map((g) => html`<${GameCard} game=${g} key=${g.id} />`)}</ul>
+    <${InstallCard} dismissible=${true} />
+    <${GroupTodayBoard} />
+  </main>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// League
+
+function League() {
+  const s = useStore();
+  const rows = standings(leagueWord(), leagueDaily(), s.today);
+  const start = weekStart(s.today);
+  const fmt = (k) => dayDate(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const perGame = GAMES.map((g) => {
+    const list = g.id === 'word'
+      ? leagueWord().filter((r) => r.day === s.today).map((r) => ({ id: r.person_id, points: wordPoints(r) }))
+      : leagueDaily().filter((r) => r.day === s.today && r.game === g.id).map((r) => ({ id: r.person_id, points: r.score }));
+    return { ...g, list: list.sort((a, b) => b.points - a.points || nameOf(a.id).localeCompare(nameOf(b.id))) };
+  });
+  const medal = (rank) => ['🥇', '🥈', '🥉'][rank - 1];
+  return html`<main class="tab-page" id="main">
+    <header class="page-head">
+      <p class="eyebrow">${fmt(start)} – ${fmt(addDays(start, 6))}</p>
+      <h1>League</h1>
+      <p class="muted">Every game counts, up to 6 points each a day. A new week starts Monday.</p>
+    </header>
+    <section class="card standings" aria-labelledby="week-title">
+      <h2 id="week-title" class="card-title">This week</h2>
+      ${!rows.length && html`<p class="muted">No games yet this week. Play one to get on the board.</p>`}
+      <ol class="list">
+        ${rows.map((r) => html`<li class=${`list-row ${r.person_id === s.me.id ? 'me' : ''}`} key=${r.person_id}>
+          <span class="rank" aria-label=${`Rank ${r.rank}`}>${rows.length > 1 && medal(r.rank) && r.rank < rows.length ? medal(r.rank) : r.rank}</span>
+          <${Avatar} person=${person(r.person_id)} size=${36} />
+          <span class="list-text"><strong>${nameOf(r.person_id)}</strong><small>${r.played} ${r.played === 1 ? 'game' : 'games'}</small></span>
+          <span class="list-trailing big-points">${r.points}<small>pts</small></span>
+        </li>`)}
+      </ol>
+    </section>
+    <h2 class="section-title">Today</h2>
+    <div class="per-game">
+      ${perGame.map((g) => html`<section class=${`card mini-league g-${g.id}`} aria-label=${`${g.title} today`}>
+        <h3><span class="game-icon small"><${Icon} name=${g.icon} size=${18} /></span>${g.title}</h3>
+        ${g.list.length ? html`<ul class="list compact">${g.list.map((e) => html`<li class=${`list-row ${e.id === s.me.id ? 'me' : ''}`}>
+            <${Avatar} person=${person(e.id)} size=${28} /><span class="list-text"><strong>${nameOf(e.id)}</strong></span>
+            <span class="list-trailing">+${e.points}</span></li>`)}</ul>`
+          : html`<p class="muted small">Nobody yet</p>`}
+      </section>`)}
+    </div>
+  </main>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Me
+
+function Me() {
+  const s = useStore();
+  const [confirming, setConfirming] = useState(false);
+  const stats = wordStats(s.myWords, s.today);
+  const week = standings(s.word, s.daily, s.today).find((r) => r.person_id === s.me.id);
+  const maxDist = Math.max(1, ...stats.dist);
+  const signOut = async () => {
+    await backend.signOut();
+    location.href = location.pathname + (isDemo ? '?demo=1' : '');
+  };
+  return html`<main class="tab-page" id="main">
+    <header class="me-head">
+      <${Avatar} person=${s.me} size=${72} />
+      <div><h1>${s.me.name}</h1><p class="muted">${s.family?.name || ''}</p></div>
+    </header>
+    <section class="stat-tiles" aria-label="This week">
+      <div class="stat"><strong>${week?.points || 0}</strong><span>points this week</span></div>
+      <div class="stat"><strong>${week?.played || 0}</strong><span>games this week</span></div>
+    </section>
+    <section class="card" aria-labelledby="word-stats-title">
+      <h2 id="word-stats-title" class="card-title">Daily Word</h2>
+      <div class="stat-row">
+        <div><strong>${stats.played}</strong><span>Played</span></div>
+        <div><strong>${stats.winRate}</strong><span>Win %</span></div>
+        <div><strong>${stats.current}</strong><span>Streak</span></div>
+        <div><strong>${stats.max}</strong><span>Best</span></div>
+      </div>
+      <h3 class="sub-title">Guesses</h3>
+      <ol class="distribution">
+        ${stats.dist.map((n, i) => html`<li><span>${i + 1}</span>
+          <span class=${`bar ${n ? '' : 'zero'}`} style=${`--w:${Math.max(8, (n / maxDist) * 100)}%`}><span>${n}</span></span></li>`)}
+      </ol>
+    </section>
+    <${InstallCard} dismissible=${false} />
+    <section class="card account" aria-labelledby="account-title">
+      <h2 id="account-title" class="card-title">Account</h2>
+      <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in with Google as ${s.user?.email || 'you'}.`}</p>
+      <p class="muted small">Your results are saved to your family, so you can sign in on any phone and pick up where you left off.
+        Games you've started but not finished stay on this device.</p>
+      <button class="btn outlined" onClick=${() => setConfirming(true)}><${Icon} name="logout" size=${18} /> Sign out</button>
+      ${confirming && html`<div class="confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h3 id="confirm-title">Sign out of Kin-Chat?</h3>
+        <p id="confirm-text" class="muted small">You'll need to continue with the same Google account to get back into your family.
+          Anything not yet saved on this device (an unfinished game) is only here.</p>
+        <div class="button-row start">
+          <button class="btn filled danger" onClick=${signOut}>Sign out</button>
+          <button class="btn text" onClick=${() => setConfirming(false)}>Cancel</button>
+        </div>
+      </div>`}
+    </section>
+    <p class="fine-print center">Kin-Chat for the web · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>
+  </main>`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shell
+
+const TABS = [
+  { id: 'today', label: 'Today', icon: 'home' },
+  { id: 'league', label: 'League', icon: 'trophy' },
+  { id: 'me', label: 'Me', icon: 'person' },
+];
+
+function NavBar() {
+  const s = useStore();
+  return html`<nav class="nav-bar" aria-label="Main">
+    ${TABS.map((t) => html`<button class=${`nav-item ${s.tab === t.id ? 'active' : ''}`} aria-current=${s.tab === t.id ? 'page' : null}
+        onClick=${() => openTab(t.id)}>
+      <span class="nav-indicator"><${Icon} name=${t.icon} /></span><span class="nav-label">${t.label}</span>
+    </button>`)}
+  </nav>`;
+}
+
+function App() {
+  const s = useStore();
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') { refresh(); flushUnsaved(); } };
+    document.addEventListener('visibilitychange', again);
+    addEventListener('focus', again);
+    addEventListener('online', again);
+    return () => { document.removeEventListener('visibilitychange', again); removeEventListener('focus', again); removeEventListener('online', again); };
+  }, []);
+
+  if (s.phase === 'loading') return html`<div class="splash" aria-busy="true"><img src="icons/icon-192.png" alt="Kin-Chat" width="72" height="72" /><span class="spinner" aria-hidden="true"></span></div>`;
+  if (s.phase === 'signin') return html`<${SignIn} />`;
+  if (s.phase === 'join') return html`<${Join} />`;
+  if (s.phase === 'error') return html`<main class="onboarding" id="main"><${Brand}><p class="error" role="alert">${s.error}</p></${Brand}>
+    <button class="btn filled" onClick=${() => { set({ phase: 'loading' }); boot(); }}>Try again</button></main>`;
+
+  const games = { word: WordGame, groups: GroupsGame, closest: ClosestGame };
+  if (s.game && s.puzzles[s.game]) return html`<${games[s.game]} key=${s.game + s.today} />`;
+  const Page = { today: Today, league: League, me: Me }[s.tab];
+  return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} /></div>`;
+}
+
+render(html`<${App} />`, document.getElementById('app'));
+boot();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

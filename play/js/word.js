@@ -1,0 +1,235 @@
+// Daily Word: the same five-letter word for everyone, six tries. Rules from Kin/WordGame.swift.
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import { marks, hardModeProblem, wordGrid, wordPoints, wordScore, wordShareText, wordStats, weekday, ordinal } from './core.js';
+import { state, useStore, local, myWord, recordWord, closeGame, leagueWord, nameOf, person } from './state.js';
+import { GameBar, Icon, Avatar, MiniGrid, useToast, Countdown, Sheet, shareText, reducedMotion, vibrate, useKeys } from './ui.js';
+
+let validWords;
+const wordsReady = fetch(new URL('../data/words.json', import.meta.url)).then((r) => r.json()).then((list) => { validWords = new Set(list); });
+
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const FLIP = 300; // ms between tiles turning over
+const CHEERS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'];
+
+const guessesKey = () => `word.${state.today}.${state.me.id}`;
+const hardKey = () => `word.hard.${state.today}.${state.me.id}`;
+
+export function WordGame() {
+  const s = useStore();
+  const puzzle = s.puzzles.word;
+  const answer = puzzle.answer.toUpperCase();
+  const result = myWord();
+  const [guesses, setGuesses] = useState(() => {
+    const saved = local.get(guessesKey(), []);
+    return result && !saved.length ? [] : saved;
+  });
+  const [current, setCurrentState] = useState('');
+  // Fast typists press keys faster than Preact re-renders, so the live value lives in a ref too.
+  const live = useRef('');
+  const setCurrent = (v) => { live.current = v; setCurrentState(v); };
+  const [revealing, setRevealing] = useState(null);
+  const [won, setWon] = useState(false);
+  const [shake, setShake] = useState(0);
+  const [help, setHelp] = useState(() => !local.get('word.seenHelp', false));
+  const [hard, setHard] = useState(() => local.get('word.hardMode', false));
+  const [showResults, setShowResults] = useState(!!result);
+  const [toastView, toast] = useToast();
+
+  const finished = !!result || guesses.at(-1) === answer || guesses.length === 6;
+  const canType = !finished && revealing == null;
+
+  useEffect(() => { local.set('word.seenHelp', true); }, []);
+  useEffect(() => { local.set('word.hardMode', hard); }, [hard]);
+
+  const type = (letter) => {
+    if (!canType || live.current.length >= 5) return;
+    setCurrent(live.current + letter);
+    vibrate(5);
+  };
+  const del = () => { if (canType && live.current) setCurrent(live.current.slice(0, -1)); };
+
+  const reject = (message) => {
+    vibrate([30, 40, 30]);
+    setShake((n) => n + 1);
+    toast(message);
+  };
+
+  const submit = async () => {
+    const word = live.current;
+    if (!canType) return;
+    if (word.length < 5) return reject('Not enough letters');
+    await wordsReady.catch(() => {});
+    if (validWords && !validWords.has(word.toLowerCase())) return reject('Not in word list');
+    if (hard) { const problem = hardModeProblem(word, guesses, answer); if (problem) return reject(problem); }
+    // A game earns its star only if every guess was made in hard mode.
+    if (!guesses.length || !hard) local.set(hardKey(), hard);
+    const next = [...guesses, word];
+    setGuesses(next);
+    local.set(guessesKey(), next);
+    setCurrent('');
+    reveal(next);
+  };
+
+  const reveal = (next) => {
+    const row = next.length - 1;
+    setRevealing(row);
+    const quick = reducedMotion();
+    const done = quick ? 250 : FLIP * 4 + 520;
+    setTimeout(() => {
+      setRevealing(null);
+      const solved = next[row] === answer;
+      if (!solved && next.length < 6) return;
+      if (solved) { setWon(true); vibrate([10, 60, 10]); toast(CHEERS[row]); } else { vibrate([40, 60, 40]); toast(answer, 2400); }
+      recordWord({ guesses: next.length, solved, grid: wordGrid(next, answer) });
+      setTimeout(() => setShowResults(true), quick ? 900 : 1700);
+    }, done);
+  };
+
+  // A hardware keyboard types straight into the board.
+  useKeys((e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); } else if (e.key === 'Backspace') del();
+    else if (/^[a-z]$/i.test(e.key)) type(e.key.toUpperCase());
+  });
+
+  // What each key has taught you; the row being revealed waits for its tiles.
+  const known = {};
+  guesses.forEach((g, i) => {
+    if (i === revealing) return;
+    marks(g, answer).forEach((m, j) => {
+      const was = known[g[j]];
+      if (was === 'hit' || (was === 'near' && m === 'miss')) return;
+      known[g[j]] = m;
+    });
+  });
+
+  const subtitle = `No. ${puzzle.number} · ${weekday(state.today)}`;
+  const bar = html`<${GameBar} title=${html`Daily Word${hard ? html` <span class="hard-star" aria-label="Hard mode">★</span>` : ''}`}
+      subtitle=${subtitle} onBack=${closeGame} onHelp=${() => setHelp(true)} />`;
+
+  if (showResults && myWord()) {
+    return html`<div class="game word-game">${bar}<${WordResults} answer=${answer} number=${puzzle.number} toast=${toast} />${toastView}</div>`;
+  }
+
+  return html`<div class="game word-game">
+    ${bar}
+    <${PlayedToday} />
+    <div class=${`board ${shake ? 'shake' : ''}`} key=${`shake${shake}`} role="grid" aria-label="Board"
+         aria-describedby="board-status">
+      ${Array.from({ length: 6 }, (_, row) => {
+        const entered = row < guesses.length;
+        const text = entered ? guesses[row] : row === guesses.length ? current : '';
+        const m = entered ? marks(guesses[row], answer) : null;
+        const winning = won && row === guesses.length - 1 && revealing == null;
+        return html`<div class=${`board-row ${winning ? 'win' : ''}`} role="row" key=${row}>
+          ${Array.from({ length: 5 }, (_, col) => {
+            const letter = text[col] || '';
+            const cls = ['tile', letter && !m ? 'filled' : '', m ? `mark ${m[col]}` : '', row === revealing ? 'flip' : '', row === guesses.length ? 'current' : ''];
+            return html`<div class=${cls.join(' ')} role="gridcell" style=${`--i:${col}`} key=${col}
+                aria-label=${letter ? `${letter}${m ? `, ${m[col] === 'hit' ? 'correct' : m[col] === 'near' ? 'elsewhere' : 'not in word'}` : ''}` : 'empty'}>${letter}</div>`;
+          })}
+        </div>`;
+      })}
+    </div>
+    <p id="board-status" class="sr-only" aria-live="polite">
+      ${current ? `Typing ${current.split('').join(' ')}` : guesses.length ? `${guesses.length} of 6 guesses used` : 'Type a five-letter word'}
+    </p>
+    ${finished && revealing == null
+      ? html`<div class="bottom-action"><button class="btn filled wide" onClick=${() => setShowResults(true)}>
+          <${Icon} name="group" size=${20} /> See how you compare</button></div>`
+      : html`<div class="keyboard" role="group" aria-label="Keyboard">
+          ${ROWS.map((letters, r) => html`<div class="key-row">
+            ${r === 2 && html`<button class=${`key wide ${current.length === 5 ? 'ready' : ''}`} onClick=${submit} aria-label="Enter">ENTER</button>`}
+            ${[...letters].map((l) => html`<button class=${`key ${known[l] || ''}`} onClick=${() => type(l)}
+                aria-label=${`${l}${known[l] ? `, ${known[l] === 'hit' ? 'correct spot' : known[l] === 'near' ? 'in the word' : 'not in the word'}` : ''}`}>${l}</button>`)}
+            ${r === 2 && html`<button class="key wide" onClick=${del} aria-label="Delete"><${Icon} name="backspace" size=${22} /></button>`}
+          </div>`)}
+        </div>`}
+    ${toastView}
+    <${WordHelp} open=${help} onClose=${() => setHelp(false)} hard=${hard} setHard=${setHard} started=${guesses.length > 0 && !finished} />
+  </div>`;
+}
+
+/** Who in the group already played today, as a little stack of faces. */
+function PlayedToday() {
+  const done = leagueWord().filter((r) => r.day === state.today && r.person_id !== state.me.id);
+  if (!done.length) return html`<p class="played-today muted">Be the first in your group today</p>`;
+  return html`<p class="played-today">
+    <span class="avatar-stack">${done.slice(0, 5).map((r) => html`<${Avatar} person=${person(r.person_id)} size=${24} />`)}</span>
+    ${done.length} played today</p>`;
+}
+
+function WordResults({ answer, number, toast }) {
+  const mine = myWord();
+  const today = leagueWord().filter((r) => r.day === state.today)
+    .sort((a, b) => (nameOf(a.person_id) === 'You' ? -1 : nameOf(b.person_id) === 'You' ? 1 : nameOf(a.person_id).localeCompare(nameOf(b.person_id))));
+  const others = today.filter((r) => r.person_id !== mine.person_id);
+  let standing;
+  if (!mine.solved) standing = 'Tomorrow’s a fresh one';
+  else if (!others.length) standing = 'First in your group to finish';
+  else {
+    const ahead = others.filter((r) => wordScore(r) < wordScore(mine)).length;
+    const tied = others.some((r) => wordScore(r) === wordScore(mine));
+    standing = ahead === 0 && !tied ? 'Leading your group so far' : `${tied ? 'Tied for ' : ''}${ordinal(ahead + 1)} in your group so far`;
+  }
+  const streak = wordStats(state.myWords, state.today).current;
+  const share = () => shareText(wordShareText(number, mine, { hard: local.get(hardKey(), false), streak }), toast);
+  return html`<div class="results">
+    <section class="result-head">
+      <h2>${mine.solved ? `Solved in ${mine.guesses}` : 'So close'}</h2>
+      <p class="muted">${mine.solved ? 'Nice work!' : `The word was ${answer}.`}</p>
+      ${mine.solved && html`<p class="points-pill word">+${wordPoints(mine)} points this week</p>`}
+      <p class="standing">${standing}</p>
+    </section>
+    <section class="card share-card">
+      <${MiniGrid} grid=${mine.grid} size=${22} />
+      ${streak > 1 && html`<p class="streak"><${Icon} name="flame" size=${18} /> ${streak}-day streak</p>`}
+      <button class="btn filled wide" onClick=${share}><${Icon} name="share" size=${20} /> Share</button>
+    </section>
+    <${Countdown} label="Next word in" />
+    <${GroupToday} title="Your group today" rows=${today.map((r) => ({
+      id: r.person_id, line: r.solved ? `Solved in ${r.guesses}` : 'Played',
+      trailing: html`<${MiniGrid} grid=${r.grid} size=${7} />`,
+    }))} />
+  </div>`;
+}
+
+export function GroupToday({ title, rows, empty = "Nobody else has played yet. You're first." }) {
+  return html`<section class="card group-today" aria-labelledby="group-today-title">
+    <h2 id="group-today-title" class="card-title">${title}</h2>
+    ${rows.length ? html`<ul class="list">
+      ${rows.map((row) => html`<li class=${`list-row ${row.id === state.me.id ? 'me' : ''}`} key=${row.id}>
+        <${Avatar} person=${person(row.id)} size=${36} />
+        <span class="list-text"><strong>${nameOf(row.id)}${row.crown ? ' 👑' : ''}</strong><small>${row.line}</small></span>
+        <span class="list-trailing">${row.trailing}</span>
+      </li>`)}
+    </ul>` : html`<p class="muted">${empty}</p>`}
+  </section>`;
+}
+
+function WordHelp({ open, onClose, hard, setHard, started }) {
+  const example = (word, index, mark, note) => html`<div class="help-example">
+    <div class="help-tiles" aria-hidden="true">${[...word].map((l, i) => html`<span class=${`tile small ${i === index ? `mark ${mark}` : 'filled'}`}>${l}</span>`)}</div>
+    <p>${note}</p></div>`;
+  return html`<${Sheet} open=${open} onClose=${onClose} title="How to play">
+    <h2 class="sheet-title">How to play</h2>
+    <p class="muted">Guess the word in 6 tries. Type a word and tap Enter.</p>
+    <div class="card">
+      ${example('PLANT', 0, 'hit', 'P is in the word, in the right spot.')}
+      ${example('HONEY', 1, 'near', 'O is in the word, but in a different spot.')}
+      ${example('CHAIR', 3, 'miss', "I isn't in the word.")}
+    </div>
+    <label class="card switch-row">
+      <span><strong><${Icon} name="star" size=${18} /> Hard mode</strong>
+        <small>Every hint has to be used in your next guesses. Games played start to finish in hard mode get a ★.</small>
+        ${started && html`<small class="accent-text">${hard ? "Applies from your next guess. This game won't get a ★ if it started without it." : "Turning it off now means this game won't get a ★."}</small>`}
+      </span>
+      <input type="checkbox" role="switch" class="switch" checked=${hard} onChange=${(e) => setHard(e.currentTarget.checked)} />
+    </label>
+    <ul class="facts">
+      <li>Everyone in your group gets the same word.</li>
+      <li>A new word arrives at midnight.</li>
+      <li>Your result counts in the family league.</li>
+    </ul>
+  </${Sheet}>`;
+}
+

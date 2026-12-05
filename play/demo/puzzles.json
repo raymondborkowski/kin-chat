@@ -1,0 +1,251 @@
+[
+ {
+  "closest": {
+   "number": 1,
+   "question": {
+    "answer": 1665,
+    "category": "landmarks",
+    "categoryTitle": "Landmarks",
+    "decimals": false,
+    "fact": "Visitors can only climb the stairs as far as the second floor.",
+    "scoring": "relative",
+    "text": "How many steps are there from the ground to the top of the Eiffel Tower?",
+    "unit": "steps"
+   }
+  },
+  "day": "2026-12-04",
+  "groups": {
+   "groups": [
+    {
+     "tier": 1,
+     "title": "Arctic animals",
+     "words": [
+      "WALRUS",
+      "NARWHAL",
+      "SEAL",
+      "CARIBOU"
+     ]
+    },
+    {
+     "tier": 2,
+     "title": "Things you seal",
+     "words": [
+      "ENVELOPE",
+      "DEAL",
+      "JAR",
+      "LIPS"
+     ]
+    },
+    {
+     "tier": 3,
+     "title": "Ice ___",
+     "words": [
+      "AGE",
+      "CUBE",
+      "BERG",
+      "SKATE"
+     ]
+    },
+    {
+     "tier": 4,
+     "title": "Polar ___",
+     "words": [
+      "BEAR",
+      "EXPRESS",
+      "VORTEX",
+      "OPPOSITE"
+     ]
+    }
+   ],
+   "number": 1,
+   "order": [
+    "CARIBOU",
+    "BEAR",
+    "SEAL",
+    "ENVELOPE",
+    "SKATE",
+    "LIPS",
+    "WALRUS",
+    "OPPOSITE",
+    "EXPRESS",
+    "CUBE",
+    "AGE",
+    "BERG",
+    "JAR",
+    "DEAL",
+    "VORTEX",
+    "NARWHAL"
+   ]
+  },
+  "word": {
+   "answer": "COMFY",
+   "number": 33
+  }
+ },
+ {
+  "closest": {
+   "number": 2,
+   "question": {
+    "answer": 119,
+    "category": "everyday",
+    "categoryTitle": "Everyday Stuff",
+    "decimals": false,
+    "fact": "Ridges were added so nobody could shave silver off the edges.",
+    "scoring": "relative",
+    "text": "How many ridges are on the edge of a U.S. quarter?",
+    "unit": "ridges"
+   }
+  },
+  "day": "2026-12-05",
+  "groups": {
+   "groups": [
+    {
+     "tier": 1,
+     "title": "Gym equipment",
+     "words": [
+      "TREADMILL",
+      "DUMBBELL",
+      "KETTLEBELL",
+      "BARBELL"
+     ]
+    },
+    {
+     "tier": 2,
+     "title": "Workout moves",
+     "words": [
+      "SQUAT",
+      "LUNGE",
+      "CRUNCH",
+      "BURPEE"
+     ]
+    },
+    {
+     "tier": 3,
+     "title": "Yoga poses",
+     "words": [
+      "COBRA",
+      "TREE",
+      "WARRIOR",
+      "BRIDGE"
+     ]
+    },
+    {
+     "tier": 4,
+     "title": "___bell",
+     "words": [
+      "DOOR",
+      "JINGLE",
+      "TINKER",
+      "BLUE"
+     ]
+    }
+   ],
+   "number": 2,
+   "order": [
+    "DOOR",
+    "TREADMILL",
+    "COBRA",
+    "BLUE",
+    "SQUAT",
+    "BARBELL",
+    "TINKER",
+    "LUNGE",
+    "DUMBBELL",
+    "WARRIOR",
+    "JINGLE",
+    "TREE",
+    "KETTLEBELL",
+    "CRUNCH",
+    "BURPEE",
+    "BRIDGE"
+   ]
+  },
+  "word": {
+   "answer": "EAGLE",
+   "number": 34
+  }
+ },
+ {
+  "closest": {
+   "number": 3,
+   "question": {
+    "answer": 200,
+    "category": "sports",
+    "categoryTitle": "Sports",
+    "decimals": false,
+    "fact": "It's 85 feet wide.",
+    "scoring": "relative",
+    "text": "How long is an NHL hockey rink, in feet?",
+    "unit": "feet"
+   }
+  },
+  "day": "2026-12-06",
+  "groups": {
+   "groups": [
+    {
+     "tier": 1,
+     "title": "Ice cream flavors",
+     "words": [
+      "VANILLA",
+      "CHOCOLATE",
+      "STRAWBERRY",
+      "ROCKY ROAD"
+     ]
+    },
+    {
+     "tier": 2,
+     "title": "Nuts",
+     "words": [
+      "ALMOND",
+      "CASHEW",
+      "PECAN",
+      "MACADAMIA"
+     ]
+    },
+    {
+     "tier": 3,
+     "title": "Things you crack",
+     "words": [
+      "EGG",
+      "CODE",
+      "KNUCKLES",
+      "JOKE"
+     ]
+    },
+    {
+     "tier": 4,
+     "title": "Peanut ___",
+     "words": [
+      "BUTTER",
+      "BRITTLE",
+      "GALLERY",
+      "ALLERGY"
+     ]
+    }
+   ],
+   "number": 3,
+   "order": [
+    "CASHEW",
+    "CHOCOLATE",
+    "ALLERGY",
+    "GALLERY",
+    "KNUCKLES",
+    "EGG",
+    "PECAN",
+    "ROCKY ROAD",
+    "ALMOND",
+    "BRITTLE",
+    "VANILLA",
+    "BUTTER",
+    "MACADAMIA",
+    "JOKE",
+    "STRAWBERRY",
+    "CODE"
+   ]
+  },
+  "word": {
+   "answer": "STACK",
+   "number": 35
+  }
+ }
+]
