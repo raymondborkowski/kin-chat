@@ -56,7 +56,7 @@ export function GroupsGame() {
 
   const finish = async (final) => {
     const found = final.found.length;
-    recordDaily('groups', groupsScore(found, final.mistakes), groupsGrid(final.guesses, puzzle));
+    recordDaily('groups', groupsScore(found, final.mistakes), groupsGrid(final.guesses, puzzle), { guesses: final.guesses });
     toast(found === 4 ? ['Perfect!', 'Great!', 'Nice!', 'Phew!'][final.mistakes] || 'Phew!' : 'Next time!');
     await wait(1300);
     setShowResults(true);
@@ -171,7 +171,7 @@ function GroupsResults({ puzzle, toast }) {
       <button class="btn filled wide" onClick=${share}><${Icon} name="share" size=${20} /> Share</button>
     </section>
     <${Countdown} label="Next puzzle in" />
-    <${GroupToday} title="The group today" rows=${today.map((r) => ({
+    <${GroupToday} title="The group today" game="groups" rows=${today.map((r) => ({
       id: r.person_id, line: `${groupsSummary(r.detail).line} · +${r.score}`,
       trailing: html`<${MiniGrid} grid=${r.detail} kind="groups" size=${7} />`,
     }))} />

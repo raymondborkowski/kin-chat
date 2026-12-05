@@ -54,7 +54,8 @@ function seedResults(today, days, people, salt) {
   const word = [], daily = [];
   for (let back = 0; back < 10; back++) {
     const day = addDays(today, -back);
-    const entry = days[Math.min(back, days.length - 1)];
+    // The same puzzle `puzzles(day)` serves, so a game played against it reads right in their play.
+    const entry = days.find((d) => d.day === day) || days[0];
     people.forEach((p, i) => {
       if (i === 0 && back === 0) return; // today is mine to play
       const r = rng(back * 97 + i * 13 + 7 + salt);
@@ -67,23 +68,30 @@ function seedResults(today, days, people, salt) {
       const rows = [];
       for (let t = 0; t < (solved ? tries - 1 : 6); t++) rows.push(SAMPLE_GUESSES[(t + i + back) % SAMPLE_GUESSES.length]);
       if (solved) rows.push(answer);
-      word.push({ person_id: p.id, day, guesses: rows.length, solved, grid: wordGrid(rows, answer) });
+      word.push({ person_id: p.id, day, guesses: rows.length, solved, grid: wordGrid(rows, answer), play: JSON.stringify({ guesses: rows, hard: false }) });
       // Four Groups: a mistake or two, tiers easiest first.
       const mistakes = Math.floor(r() * 3.2);
       const lines = [];
+      const sets = []; // the same tries as words, for their play
+      const words = (tier) => entry.groups.groups.find((g) => g.tier === tier).words;
       let wrong = 0;
       for (const tier of [1, 2, 3, 4]) {
-        if (wrong < mistakes && tier > 1) { lines.push([tier, tier, tier, tier === 4 ? 3 : 4].map((t) => TIER_EMOJI[t]).join('')); wrong++; }
+        if (wrong < mistakes && tier > 1) {
+          lines.push([tier, tier, tier, tier === 4 ? 3 : 4].map((t) => TIER_EMOJI[t]).join(''));
+          sets.push([...words(tier).slice(1), words(tier === 4 ? 3 : 4)[wrong]]);
+          wrong++;
+        }
         lines.push(TIER_EMOJI[tier].repeat(4));
+        sets.push([...words(tier)]);
       }
-      daily.push({ person_id: p.id, day, game: 'groups', score: groupsScore(4, mistakes), detail: lines.join('\n') });
+      daily.push({ person_id: p.id, day, game: 'groups', score: groupsScore(4, mistakes), detail: lines.join('\n'), play: JSON.stringify({ guesses: sets }) });
       // Closest Wins: everyone has their own knack.
       const q = entry.closest.question;
       const spread = [0.16, 0.22, 0.38, 0.28, 0.5, 0.25][i];
       const z = (r() + r() + r() - 1.5) * 2;
       let guess = q.scoring === 'year' ? Math.min(2026, Math.round(q.answer + z * 12)) : q.answer * Math.exp(z * spread);
       if (q.scoring !== 'year') guess = Number(guess.toPrecision(2));
-      daily.push({ person_id: p.id, day, game: 'closest', score: closestPoints(guess, q), detail: closestDetail(guess) });
+      daily.push({ person_id: p.id, day, game: 'closest', score: closestPoints(guess, q), detail: closestDetail(guess), play: JSON.stringify({ guess }) });
     });
   }
   return { word, daily };

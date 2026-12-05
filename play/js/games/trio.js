@@ -5,6 +5,7 @@
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, local, leagueDaily, nameOf, person } from '../state.js';
+import { openTheirGameFromResults } from '../word.js';
 import { GameBar, Icon, Avatar, Countdown, Sheet, shareText } from '../ui.js';
 
 export const RIGHT = '🟩';
@@ -80,15 +81,23 @@ export function TrioGroupToday({ game, line }) {
     <h2 id=${`${game}-today-title`} class="card-title">The group today</h2>
     ${today.length <= 1 && html`<p class="muted">You're the first to finish. Nudge the others!</p>`}
     <ul class="list">
-      ${today.map((r) => html`<li class=${`list-row ${r.person_id === state.me.id ? 'me' : ''}`} key=${r.person_id}
-          aria-label=${`${nameOf(r.person_id)}: ${line(r)}, ${points(r.score)}`}>
+      ${today.map((r) => {
+        // Other people's rows open their game.
+        const opens = r.person_id !== state.me.id;
+        const open = () => openTheirGameFromResults(r.person_id, game);
+        return html`<li class=${`list-row ${opens ? 'pa-open' : 'me'}`} key=${r.person_id}
+          role=${opens ? 'button' : null} tabindex=${opens ? 0 : null} onClick=${opens ? open : null}
+          onKeyDown=${opens ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open()) : null}
+          aria-label=${`${nameOf(r.person_id)}: ${line(r)}, ${points(r.score)}${opens ? '. Shows their game' : ''}`}>
         <${Avatar} person=${person(r.person_id)} size=${36} />
         <span class="list-text" aria-hidden="true"><strong>${nameOf(r.person_id)}</strong><small>${line(r)}</small></span>
         <span class="list-trailing trio-trailing" aria-hidden="true">
           <${TrioMarks} detail=${r.detail} size=${8} />
           <strong class=${`plus ${r.score >= 3 ? 'good' : ''}`}>+${r.score}</strong>
         </span>
-      </li>`)}
+        ${opens && html`<span class="pa-chevron" aria-hidden="true">›</span>`}
+      </li>`;
+      })}
     </ul>
   </section>`;
 }

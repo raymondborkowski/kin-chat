@@ -1,0 +1,82 @@
+/* How someone played: Daily Word, Four Groups, Closest Wins and In Order (js/plays/word.js, groups.js,
+   closest.js, order.js). Shown in the "their game" sheet's play blocks. */
+:root { --pa-right: #4DB86B; --pa-wrong: #EB5C54; }
+
+.pa-line { font-size: 14px; font-weight: 600; color: var(--on-surface-variant); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pa-hard { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); }
+
+/* Daily Word: the board, smaller. */
+.pa-word { display: flex; flex-direction: column; gap: 10px; }
+.pa-board { --tile: min(40px, calc((100vw - 110px) / 5)); display: flex; flex-direction: column; gap: 5px; }
+.pa-board-row { display: flex; gap: 5px; }
+.pa-board .tile { font-size: calc(var(--tile) * .5); }
+
+/* Four Groups: tries as chips, then the groups. */
+.pa-groups { display: flex; flex-direction: column; gap: 10px; }
+.pa-tries { display: flex; flex-direction: column; gap: 6px; }
+.pa-try { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 5px; align-items: center; }
+.pa-chip {
+  min-height: 34px; padding: 2px 3px; border-radius: 9px; display: grid; place-items: center; text-align: center;
+  font: 800 12px/1.1 var(--font-display); color: var(--ink); overflow: hidden; white-space: nowrap; letter-spacing: -.01em;
+}
+.pa-chip.long { font-size: 10px; }
+.pa-chip.xlong { font-size: 8.5px; }
+.pa-chip.t1, .pa-group.t1 { background: var(--tier1); }
+.pa-chip.t2, .pa-group.t2 { background: var(--tier2); }
+.pa-chip.t3, .pa-group.t3 { background: var(--tier3); }
+.pa-chip.t4, .pa-group.t4 { background: var(--tier4); }
+.pa-verdict { justify-self: center; font-weight: 800; }
+.pa-verdict.right, .pa-verdict.wrong, .pa-order-row .mark {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px;
+}
+.pa-verdict.right, .pa-order-row .mark.right { background: var(--pa-right); }
+.pa-verdict.wrong, .pa-order-row .mark.wrong { background: var(--pa-wrong); }
+.pa-verdict.away { font-size: 11px; color: #C2610C; white-space: nowrap; }
+@media (prefers-color-scheme: dark) { .pa-verdict.away { color: #F5A35C; } }
+.pa-groups-list { display: flex; flex-direction: column; gap: 5px; }
+.pa-group { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; color: var(--ink); }
+.pa-group > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pa-group strong { font: 800 12px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: .03em; }
+.pa-group small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-group em { font-style: normal; font-size: 11px; font-weight: 800; }
+.pa-group.missed { opacity: .45; }
+
+/* Closest Wins: guess against answer. */
+.pa-closest { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.pa-question { font: 700 15px/1.35 var(--font-display); }
+.pa-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-self: stretch; }
+.pa-figure { padding: 8px 12px; border-radius: 14px; min-width: 0; }
+.pa-figure small { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.pa-figure strong { font: 800 22px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.pa-figure span { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.pa-figure.pa-guess { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pa-figure.pa-guess small { color: var(--accent); }
+.pa-figure.pa-answer { background: color-mix(in srgb, var(--hit) 16%, transparent); }
+.pa-figure.pa-answer small { color: var(--hit); }
+.pa-line-track { position: relative; align-self: stretch; height: 24px; margin: 0 12px; }
+.pa-line-track::before { content: ''; position: absolute; left: -8px; right: -8px; top: 9px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--on-surface) 10%, transparent); }
+.pa-line-track .gap { position: absolute; top: 9px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.pa-line-track .dot { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface-container); }
+.pa-line-track .flag { position: absolute; top: 0; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; display: grid; place-items: center; background: var(--hit); color: #fff; font-size: 13px; }
+
+/* In Order: their five. */
+.pa-order { display: flex; flex-direction: column; gap: 6px; }
+.pa-topic { font: 700 15px/1.3 var(--font-display); }
+.pa-end { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--on-surface-variant); }
+.pa-order-list { display: flex; flex-direction: column; gap: 6px; }
+.pa-order-row {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 12px; border-radius: 12px; background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pa-right) 65%, transparent);
+}
+.pa-order-row.wrong { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pa-wrong) 65%, transparent); }
+.pa-order-row .rank { min-width: 16px; font: 800 15px var(--font-display); color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+.pa-order-row .name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pa-order-row .name strong { font: 700 15px/1.3 var(--font-display); }
+.pa-order-row .name small { font-size: 13px; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+.pa-order-row .mark { flex: none; }
+
+/* Group lists in the games' own results: other people open their game. */
+.list-row.pa-open { cursor: pointer; }
+.list-row.pa-open:hover { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+.list-row.pa-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.list-row .pa-chevron { color: var(--outline); font-size: 18px; margin-left: 2px; }
