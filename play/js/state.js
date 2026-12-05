@@ -255,3 +255,5 @@ export function openTab(tab) {
 }
 
 addEventListener('popstate', (e) => set({ game: e.state?.game || null }));
+// A reload starts on the tabs, so the entry a game left behind mustn't need its own Back press.
+if (history.state?.game) history.replaceState(null, '');

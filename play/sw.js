@@ -1,10 +1,17 @@
 // Caches the app shell so Kin-Chat opens instantly and offline. Puzzles and results always come
 // from the network (Supabase), never from here. Bump VERSION whenever a shell file changes.
-const VERSION = 'kin-play-2';
+const VERSION = 'kin-play-3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/core.js', 'js/state.js', 'js/ui.js', 'js/config.js', 'js/backend.js', 'js/demo.js',
   'js/word.js', 'js/groups.js', 'js/closest.js',
+  // The optional games (photos for Zoom Out load when they're needed, never up front).
+  'js/games/registry.js', 'js/games/trio.js', 'js/games/explore.js', 'js/games/wordsShared.js',
+  'js/games/order.js', 'js/games/emoji.js', 'js/games/truths.js', 'js/games/ladder.js', 'js/games/scramble.js',
+  'js/games/twelve.js', 'js/games/rare.js', 'js/games/hotcold.js', 'js/games/zoom.js',
+  'css/trio.css', 'css/order.css', 'css/emoji.css', 'css/truths.css', 'css/words.css', 'css/ladder.css',
+  'css/scramble.css', 'css/twelve.css', 'css/explore.css', 'css/rare.css', 'css/hotcold.css', 'css/zoom.css',
+  'data/ladder.json', 'data/hotcold.json',
   'vendor/preact-htm.js', 'vendor/supabase.js', 'data/words.json',
   'icons/icon-192.png', 'icons/icon-512.png',
 ];
