@@ -1,0 +1,52 @@
+/* Scramble (js/games/scramble.js). Colors from Kin/ScrambleViews.swift: the blue tint, green solved, gold hint. */
+.g-scramble { --game: #2F6FE4; }
+.scramble-game { --tint: #2F6FE4; --paper: #FFFAF2; --t: min(44px, calc((100vw - 120px) / 8 - 5px)); }
+@media (prefers-color-scheme: dark) {
+  .g-scramble { --game: #6EA2FF; }
+  .scramble-game { --tint: #6EA2FF; --paper: #36302E; }
+}
+.points-pill.scramble { background: var(--tint); }
+
+.scramble-scroll { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 16px; }
+.scramble-theme { text-align: center; padding: 14px 20px; border-radius: var(--radius-l); background: var(--surface-container); }
+.scramble-kicker { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--tint); }
+.scramble-theme h2 { font: 800 26px/1.2 var(--font-display); }
+
+.scramble-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.scramble-row {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px;
+  border: 0; border-radius: 20px; background: var(--surface-container); color: inherit; text-align: left;
+  box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .2s, background-color .2s;
+}
+.scramble-row.selected { background: color-mix(in srgb, var(--tint) 12%, var(--surface-container)); box-shadow: inset 0 0 0 2px var(--tint); }
+.scramble-row:disabled { opacity: 1; }
+.scramble-letters { flex: 1; display: flex; gap: calc(var(--t) * .14); flex-wrap: nowrap; }
+.scramble-tile {
+  width: var(--t); height: var(--t); border-radius: calc(var(--t) * .24); flex: none;
+  display: grid; place-items: center; font: 800 calc(var(--t) * .52)/1 var(--font-display);
+  background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 8%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+}
+.scramble-tile.solved { background: var(--hit); color: #fff; box-shadow: none; animation: pop .25s var(--ease-spring); }
+.scramble-tile.pinned { background: var(--tier1); color: var(--ink); box-shadow: none; }
+.scramble-status { flex: none; width: 28px; text-align: center; font-size: 22px; }
+.scramble-check { color: var(--hit); font-weight: 900; }
+
+.scramble-controls { display: flex; flex-direction: column; gap: 10px; }
+.scramble-controls .button-row { flex-wrap: nowrap; }
+.scramble-controls .button-row .btn { flex: 1; padding: 0 10px; }
+.scramble-controls.hidden { visibility: hidden; }
+
+.scramble-answers ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.scramble-answers li { display: flex; align-items: center; gap: 12px; }
+.scramble-answers strong { font: 800 20px/1.2 var(--font-display); letter-spacing: .1em; }
+.scramble-answers li.missed strong { color: var(--on-surface-variant); }
+.scramble-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; flex: none; box-shadow: inset 0 0 0 2px var(--outline-variant); }
+.scramble-mark.solved { background: var(--hit); color: #fff; box-shadow: none; }
+.scramble-mark.hinted { background: var(--tier1); box-shadow: none; font-size: 15px; }
+
+.scramble-marks { display: inline-flex; gap: calc(var(--sq) * .3); }
+.scramble-marks .sq { width: var(--sq); height: var(--sq); border-radius: calc(var(--sq) * .28); background: var(--miss); opacity: .45; }
+.scramble-marks .sq.solved { background: var(--tier2); opacity: 1; }
+.scramble-marks .sq.hinted { background: var(--tier1); opacity: 1; }
+.scramble-help-example { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; --t: 36px; }
+.scramble-help-example .scramble-letters { flex: none; }

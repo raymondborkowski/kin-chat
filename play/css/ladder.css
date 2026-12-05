@@ -1,0 +1,57 @@
+/* Word Ladder (js/games/ladder.js). Colors from Kin/LadderViews.swift (LadderStyle). */
+.g-ladder { --game: #2E8C57; }
+.ladder-game {
+  --paper: #FFFAF2; --ink-tile: #453833; --ink-text: #fff; --goal: #2E8C57; --tint: #34C759;
+  --t: min(56px, calc((100vw - 64px) / 4 - 7px));
+}
+.ladder-game.len5 { --t: min(52px, calc((100vw - 64px) / 5 - 7px)); }
+@media (prefers-color-scheme: dark) {
+  .g-ladder { --game: #5BC787; }
+  .ladder-game { --paper: #36302E; --ink-tile: #F5EBDB; --ink-text: #291F1A; --tint: #30D158; }
+}
+.points-pill.ladder { background: var(--goal); }
+
+.ladder-scroll { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 4px 16px 16px; }
+.ladder-pills { display: flex; gap: 10px; }
+.ladder-pill { padding: 7px 14px; border-radius: 18px; background: var(--surface-container); font-weight: 700; font-size: 14px; color: var(--on-surface-variant); }
+.ladder-pill.strong { color: var(--goal); }
+@media (prefers-color-scheme: dark) { .ladder-pill.strong { color: #7FD3A6; } }
+
+/* Two rails behind the rungs. */
+.ladder-board {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--t) * .3);
+  padding: calc(var(--t) * .3) calc(var(--t) * .45);
+  background:
+    linear-gradient(color-mix(in srgb, var(--on-surface) 10%, transparent), color-mix(in srgb, var(--on-surface) 10%, transparent)) left / 6px 100% no-repeat,
+    linear-gradient(color-mix(in srgb, var(--on-surface) 10%, transparent), color-mix(in srgb, var(--on-surface) 10%, transparent)) right / 6px 100% no-repeat;
+}
+.ladder-rung { display: flex; gap: calc(var(--t) * .12); }
+.ladder-tile {
+  width: var(--t); height: var(--t); border-radius: calc(var(--t) * .24); position: relative;
+  display: grid; place-items: center; font: 800 calc(var(--t) * .5)/1 var(--font-display);
+  background: var(--paper); color: var(--on-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-surface) 8%, transparent), 0 1px 2px rgb(0 0 0 / .06);
+}
+.ladder-tile.start { background: var(--ink-tile); color: var(--ink-text); box-shadow: none; }
+.ladder-tile.goal { background: linear-gradient(rgb(255 255 255 / .2), transparent 50%), var(--goal); color: #fff; box-shadow: none; }
+.ladder-tile.step { animation: pop .2s var(--ease-spring); }
+.ladder-tile.changed { background: color-mix(in srgb, var(--tint) 22%, var(--paper)); box-shadow: inset 0 0 0 2px var(--tint); }
+.ladder-tile.input { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-surface) 22%, transparent); }
+.ladder-tile.input.empty { background: color-mix(in srgb, var(--paper) 50%, transparent); outline: 1.5px dashed color-mix(in srgb, var(--on-surface) 22%, transparent); outline-offset: -1.5px; box-shadow: none; }
+.ladder-tile.input.caret { outline: 2.5px solid var(--tint); outline-offset: -2.5px; box-shadow: none; }
+.ladder-tile.in-place::after { content: ""; position: absolute; bottom: calc(var(--t) * .08); width: calc(var(--t) * .1); height: calc(var(--t) * .1); border-radius: 50%; background: var(--goal); }
+.ladder-input-rung { border: 0; background: none; padding: 0; color: inherit; border-radius: 12px; }
+.ladder-gap { font: 800 20px/1 var(--font); color: var(--outline); height: calc(var(--t) * .5); display: grid; place-items: center; }
+.ladder-actions { width: 100%; max-width: 420px; }
+.ladder-actions .btn { flex: 1; }
+.ladder-actions.hidden { visibility: hidden; }
+
+.ladder-rung.small { --t: 28px; }
+.ladder-mini { display: flex; flex-direction: column; align-items: center; gap: 6px; --t: 28px; }
+.ladder-mini .ladder-tile { animation: none; }
+.ladder-cards { display: flex; gap: 12px; flex-wrap: wrap; }
+.ladder-card { flex: 1 1 140px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; }
+.ladder-card h3 { font-size: 14px; font-weight: 700; color: var(--on-surface-variant); text-align: center; }
+.ladder-squares { font-size: 22px; letter-spacing: 2px; line-height: 1.2; text-align: center; word-break: break-all; }
+.ladder-help-example { display: flex; align-items: center; gap: 18px; margin: 16px 0; }
+.ladder-help-example p { font-size: 14px; }
