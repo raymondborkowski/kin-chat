@@ -39,7 +39,9 @@ function warmthOf(km, neighbor, found) {
 // The atlas: every country, the same every day (scripts/export_explore_web.py).
 
 let atlas = null;
-const atlasReady = fetch(new URL('../../data/hotcold.json', import.meta.url))
+/** The atlas once loaded (null before), for the their-game view. */
+export const loadedAtlas = () => atlas;
+export const atlasReady = fetch(new URL('../../data/hotcold.json', import.meta.url))
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then((data) => {
     const neighbors = {};
@@ -105,11 +107,11 @@ const usesMiles = (() => {
   } catch { return false; }
 })();
 const fmt = (n) => Math.round(n).toLocaleString();
-const distanceText = (km) => (usesMiles ? `${fmt(km)} km · ${fmt(km * 0.621371)} mi` : `${fmt(km)} km`);
+export const distanceText = (km) => (usesMiles ? `${fmt(km)} km · ${fmt(km * 0.621371)} mi` : `${fmt(km)} km`);
 const spokenDistance = (km) => (usesMiles ? `${Math.round(km * 0.621371)} miles` : `${Math.round(km)} kilometers`);
 
 /** HotColdGame.evaluate: everything a guess says, worked out from the two countries. */
-function evaluate(country, target) {
+export function evaluate(country, target) {
   const km = distance(country, target);
   const neighbor = !!atlas.neighbors[country.name]?.has(target.name);
   const found = country.name === target.name;
@@ -126,13 +128,18 @@ const scoreFor = (guesses, found) => (!found ? 0 : guesses <= 3 ? 6 : Math.max(1
 const detailFor = (guesses, gaveUp) => [...guesses.map((g) => WARMTH[g.warmth].emoji), ...(gaveUp ? [FLAG] : [])].slice(0, 400).join('');
 
 /** HotColdGame.Summary, read back from any phone's result. */
-function summaryOf(row) {
+export function summaryOf(row) {
   const marks = marksOf(row.detail, EMOJI).filter((m) => m !== FLAG);
   const found = marks[marks.length - 1] === WARMTH[FOUND].emoji;
   const guesses = marks.length;
   const line = found ? (guesses === 1 ? 'Found it first try!' : `Found in ${guesses} guesses`) : `Gave up after ${plural(guesses, 'guess', 'guesses')}`;
   return { marks, found, guesses, line };
 }
+
+/** HotColdPlay (Kin/PlayHotCold.swift): the countries guessed in order, by atlas name, and a give-up:
+    {"guesses": ["France", "Egypt"], "gaveUp": false}. Capped well inside a result's 8000 characters. */
+const MOST_GUESSES = 120;
+const hotColdPlay = (p) => ({ guesses: p.guesses.slice(-MOST_GUESSES), gaveUp: !!p.gaveUp });
 
 const key = () => `hotcold.${state.today}.${state.user.id}`;
 const progressOf = () => {
@@ -172,7 +179,7 @@ function useGlide(target) {
   return region;
 }
 
-function HotColdMap({ pins, height = 250 }) {
+export function HotColdMap({ pins, height = 250 }) {
   const box = useRef();
   const [width, setWidth] = useState(340);
   useEffect(() => {
@@ -207,7 +214,7 @@ function HotColdMap({ pins, height = 250 }) {
 }
 
 /** HotColdPin.pins */
-function pinsFor(guesses, latest, target) {
+export function pinsFor(guesses, latest, target) {
   const pins = guesses.filter((g) => !g.found).map((g) => ({
     id: g.country.name, lat: g.country.lat, lon: g.country.lon, warmth: g.warmth, emphasized: g.country.name === latest && !target,
   }));
@@ -218,10 +225,10 @@ function pinsFor(guesses, latest, target) {
 // ---------------------------------------------------------------------------------------------
 // Guesses
 
-const Arrow = ({ bearing: b, size = 16 }) => html`<svg class="hc-arrow" width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"
+export const Arrow = ({ bearing: b, size = 16 }) => html`<svg class="hc-arrow" width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"
   style=${`transform:rotate(${b}deg)`}><path d="M12 2 4.5 21.3l.7.7L12 19l6.8 3 .7-.7z" /></svg>`;
 
-const WarmthLabel = ({ warmth, large }) => html`<span class=${`warmth ${large ? 'large' : ''}`} style=${`--c:${WARMTH[warmth].color}`}>
+export const WarmthLabel = ({ warmth, large }) => html`<span class=${`warmth ${large ? 'large' : ''}`} style=${`--c:${WARMTH[warmth].color}`}>
   <span aria-hidden="true">${WARMTH[warmth].emoji}</span> ${WARMTH[warmth].label}</span>`;
 
 const LatestCard = ({ guess: g }) => html`<section class="card hc-latest" key=${g.country.name} aria-label=${`Latest guess: ${g.spoken}`}>
@@ -310,7 +317,7 @@ function Play({ puzzle }) {
     finishing.current = true;
     const gs = final.guesses.map((n) => atlas.named[n]).filter(Boolean).map((c) => evaluate(c, target));
     const won = gs[gs.length - 1]?.found || false;
-    if (!myDaily('hotcold')) recordDaily('hotcold', scoreFor(gs.length, won), detailFor(gs, final.gaveUp));
+    if (!myDaily('hotcold')) recordDaily('hotcold', scoreFor(gs.length, won), detailFor(gs, final.gaveUp), hotColdPlay(final));
     flash(won ? (gs.length <= 3 ? 'Bullseye!' : 'Found it!') : `It was ${target.name}`);
     await wait(1400);
     setShowResults(true);

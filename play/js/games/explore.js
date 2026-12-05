@@ -1,7 +1,7 @@
 // Pieces shared by Rare Find, Hot & Cold and Zoom Out: forgiving text matching (HotColdText and
 // RareMatch in the Swift app), the keyboard-aware answer bar, the group list and the results headline.
 import { html, useEffect, useRef } from '../../vendor/preact-htm.js';
-import { state, leagueDaily, nameOf, person } from '../state.js';
+import { state, leagueDaily, nameOf, person, openTheirGame } from '../state.js';
 import { Avatar } from '../ui.js';
 
 /** Each game's stylesheet, added once when its module loads. */
@@ -14,6 +14,7 @@ export function loadCss(id) {
   document.head.append(link);
 }
 loadCss('explore');
+loadCss('plays-c'); // their games (js/plays/rare.js, hotcold.js, zoom.js, twelve.js) and tappable rows
 
 /** Case, accents and full-width letters folded away (String.folding in Swift). */
 const fold = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
@@ -126,14 +127,28 @@ export const Headline = ({ title, subtitle, score, kicker }) => html`<section cl
   <p class=${`points-pill ${score ? '' : 'zero'}`}>${pointsText(score)}${kicker ? ' this week' : ''}</p>
 </section>`;
 
-/** Everyone who's finished today, best first, with a line each (HotColdGroupToday). */
+/** A results-list row's class and handlers: someone else's opens their game (the "their game" sheet);
+    my own row stays put. Spread onto the <li>: <li class=${`list-row ${theirGame(r).class}`} ...${theirGame(r).props}>. */
+export function theirGame(r) {
+  if (r.person_id === state.me?.id) return { class: 'me', props: {} };
+  const open = () => openTheirGame(r.person_id, r.game, r.day);
+  return {
+    class: 'tappable pc-tap',
+    props: {
+      role: 'button', tabindex: 0, onClick: open,
+      onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
+    },
+  };
+}
+
+/** Everyone who's finished today, best first, with a line each (HotColdGroupToday); tap someone for their game. */
 export function GroupFinished({ game, line, title = 'The group today' }) {
   const rows = todayRows(game);
   return html`<section class="card group-today" aria-labelledby=${`${game}-group-title`}>
     <h2 id=${`${game}-group-title`} class="card-title">${title}</h2>
     ${rows.length <= 1 && html`<p class="muted">You're the first to finish. Nudge the others!</p>`}
     <ul class="list">
-      ${rows.map((r) => html`<li class=${`list-row ${r.person_id === state.me.id ? 'me' : ''}`} key=${r.person_id}
+      ${rows.map((r) => html`<li class=${`list-row ${theirGame(r).class}`} key=${r.person_id} ...${theirGame(r).props}
           aria-label=${`${nameOf(r.person_id)}: ${line(r)}, ${plural(r.score, 'point')}`}>
         <${Avatar} person=${person(r.person_id)} size=${36} />
         <span class="list-text"><strong>${nameOf(r.person_id)}</strong><small>${line(r)}</small></span>

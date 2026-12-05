@@ -11,11 +11,11 @@ import { loadCss, normalize, editDistance, slack, marksOf, plural, wait, useKeyb
 loadCss('zoom');
 
 const SCALES = [6, 4, 2.7, 1.85, 1.3, 1];
-const WRONG = '❌', SKIPPED = '🔍', SOLVED = '✅';
+export const WRONG = '❌', SKIPPED = '🔍', SOLVED = '✅';
 const CATEGORY_ICON = { landmark: '🏛️', animal: '🐾', object: '💡', food: '🍴' };
 
-const scalesOf = (puzzle) => puzzle.scales || SCALES;
-const lastStep = (puzzle) => scalesOf(puzzle).length - 1;
+export const scalesOf = (puzzle) => puzzle.scales || SCALES;
+export const lastStep = (puzzle) => scalesOf(puzzle).length - 1;
 
 /** ZoomGame.score: 6 at the closest zoom, a point less for each step out, 0 if never named. */
 const scoreFor = (step, solved) => (solved ? Math.max(1, 6 - step) : 0);
@@ -33,13 +33,26 @@ function matches(guess, puzzle) {
 }
 
 /** ZoomGame.Summary, read back from any phone's result. */
-function summaryOf(row, last = SCALES.length - 1) {
+export function summaryOf(row, last = SCALES.length - 1) {
   const marks = marksOf(row.detail, [WRONG, SKIPPED, SOLVED]);
   const solved = marks.includes(SOLVED);
   const before = marks.indexOf(SOLVED);
   const step = Math.min(last, before < 0 ? marks.length : before);
   const line = !solved ? 'Not today' : step === 0 ? 'Got it at the closest zoom' : `Got it after ${plural(step, 'zoom-out')}`;
   return { marks, solved, step, line };
+}
+
+/** ZoomPlay (Kin/PlayZoom.swift): every guess typed, in order, with the zoom step it was typed at:
+    {"guesses": [{"text": "bear", "step": 0}, {"text": "koala", "step": 2}]}. Each mark is one step: a wrong
+    guess or a zoom-out moves on a step, a right guess ends it. */
+function zoomPlay(p, puzzle) {
+  const out = [];
+  let step = 0, next = 0;
+  for (const mark of p.marks) {
+    if (mark !== SKIPPED && next < p.guesses.length) out.push({ text: String(p.guesses[next++]).slice(0, 40), step: Math.min(step, lastStep(puzzle)) });
+    if (mark !== SOLVED) step++;
+  }
+  return { guesses: out.slice(0, 30) };
 }
 
 const key = () => `zoom.${state.today}.${state.user.id}`;
@@ -52,7 +65,7 @@ const solvedOf = (p) => p.marks[p.marks.length - 1] === SOLVED;
 
 /** ZoomPhotoView: the photo filling a frame shaped like it (between 4:5 and 3:2), magnified `scale`
     times around `focus`; near an edge the photo stops at the frame instead of showing a gap. */
-function Photo({ image, scale, focus, label, value, shake }) {
+export function Photo({ image, scale, focus, label, value, shake }) {
   const aspect = image.width / Math.max(image.height, 1);
   const frame = Math.min(1.5, Math.max(0.8, aspect));
   // The photo's size at scale 1, in percent of the frame: it covers the frame.
@@ -77,7 +90,7 @@ function Meter({ step, puzzle }) {
 }
 
 /** Loads the day's photo; null while loading, false if it can't be had. */
-function usePhoto(puzzle) {
+export function usePhoto(puzzle) {
   const [image, setImage] = useState(null);
   useEffect(() => {
     if (!puzzle.image) { setImage(false); return; }
@@ -134,7 +147,7 @@ function Play({ puzzle, image, header }) {
     finishing.current = true;
     const solved = solvedOf(final);
     const st = stepOf(final, puzzle);
-    if (!myDaily('zoom')) recordDaily('zoom', scoreFor(st, solved), final.marks.slice(0, 400).join(''));
+    if (!myDaily('zoom')) recordDaily('zoom', scoreFor(st, solved), final.marks.slice(0, 400).join(''), zoomPlay(final, puzzle));
     toast(solved ? (st === 0 ? 'Eagle eye!' : 'Got it!') : `It was: ${puzzle.answer}`, 1800);
     await wait(1400);
     setShowResults(true);

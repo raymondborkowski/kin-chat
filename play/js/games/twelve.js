@@ -4,9 +4,10 @@
 // daily_puzzles (Kin/ScheduleExportWords.swift).
 import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
-import { state, useStore, local, myDaily, recordDaily, closeGame } from '../state.js';
-import { GameBar, Icon, useToast, Countdown, Sheet, shareText, vibrate, useKeys } from '../ui.js';
-import { loadCss, points, GroupTodayCard } from './wordsShared.js';
+import { state, useStore, local, myDaily, recordDaily, closeGame, leagueDaily, nameOf, person, playOf } from '../state.js';
+import { GameBar, Icon, useToast, Countdown, Sheet, shareText, vibrate, useKeys, Avatar } from '../ui.js';
+import { loadCss, points } from './wordsShared.js';
+import { theirGame } from './explore.js';
 
 loadCss('twelve');
 
@@ -14,7 +15,7 @@ const ID = 'twelve';
 const COUNT = 12;
 const LETTERS = ['A', 'B', 'C', 'D'];
 const key = () => `twelve.${state.today}.${state.user.id}`;
-const DIFFICULTY = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
+export const DIFFICULTY = { 1: 'Easy', 2: 'Medium', 3: 'Hard' };
 const TOPIC = {
   geography: { icon: '🌍', hue: 175 }, science: { icon: '⚛️', hue: 130 }, history: { icon: '🏛️', hue: 30 },
   screen: { icon: '🎬', hue: 275 }, culture: { icon: '🎵', hue: 330 }, sports: { icon: '🏅', hue: 25 },
@@ -25,7 +26,7 @@ const TOPIC = {
 const score = (right) => Math.min(6, Math.floor(right / 2));
 /** "1" for right and "0" for wrong, in order ("110101111010"). No questions, no answers. */
 const detail = (picks, questions) => picks.map((pick, i) => (pick === questions[i].answer ? '1' : '0')).join('');
-const marksOf = (row) => [...row.detail].map((c) => c === '1');
+export const marksOf = (row) => [...row.detail].map((c) => c === '1');
 /** A finished result read back from its detail (TwelveGame.summary), from either app. */
 export function summary(row) {
   const right = marksOf(row).filter(Boolean).length;
@@ -77,7 +78,7 @@ function TwelveGame() {
   const right = p.picks.filter((x, i) => x === questions[i].answer).length;
 
   const finish = (picks = p.picks) => {
-    if (!myDaily(ID)) recordDaily(ID, score(picks.filter((x, i) => x === questions[i].answer).length), detail(picks, questions));
+    if (!myDaily(ID)) recordDaily(ID, score(picks.filter((x, i) => x === questions[i].answer).length), detail(picks, questions), { picks });
     setShowResults(true);
   };
 
@@ -160,8 +161,11 @@ function TwelveGame() {
   </div>`;
 }
 
-function TwelveResults({ puzzle, picks, toast }) {
+function TwelveResults({ puzzle, picks: here, toast }) {
   const mine = myDaily(ID);
+  // Mine from this device, else from the result (finished on another one).
+  const saved = playOf(mine)?.picks;
+  const picks = here.length ? here : Array.isArray(saved) ? saved : [];
   const marks = marksOf(mine);
   const right = marks.filter(Boolean).length;
   const cheer = right === 12 ? 'Perfect twelve!' : right >= 10 ? 'Brilliant!' : right >= 8 ? 'Sharp!' : right >= 6 ? 'Solid round' : right >= 4 ? 'Not bad' : 'Tough one!';
@@ -183,7 +187,7 @@ function TwelveResults({ puzzle, picks, toast }) {
       <button class="btn filled wide" onClick=${() => shareText(share, toast)}><${Icon} name="share" size=${20} /> Share</button>
     </section>
     <${Countdown} label="Next twelve in" seconds=${false} />
-    <${GroupTodayCard} game=${ID} title="The group today" line=${summary} trailing=${(r) => html`<${Dots} marks=${marksOf(r)} size=${11} />`} />
+    <${GroupToday} />
     <section class="card twelve-review" aria-labelledby="twelve-review-title">
       <h2 id="twelve-review-title" class="card-title">Today's questions</h2>
       <ol>
@@ -202,6 +206,24 @@ function TwelveResults({ puzzle, picks, toast }) {
       </ol>
     </section>
   </div>`;
+}
+
+/** Everyone who's finished today, me first, with their dots; tap someone for their game (TwelveResultsView.groupToday). */
+function GroupToday() {
+  const today = leagueDaily().filter((r) => r.game === ID && r.day === state.today)
+    .sort((a, b) => (a.person_id === state.me.id ? -1 : b.person_id === state.me.id ? 1 : b.score - a.score));
+  return html`<section class="card group-today" aria-labelledby="twelve-today-title">
+    <h2 id="twelve-today-title" class="card-title">The group today</h2>
+    ${today.length <= 1 && html`<p class="muted">You're the first to finish. Nudge the others!</p>`}
+    <ul class="list">
+      ${today.map((r) => html`<li class=${`list-row ${theirGame(r).class}`} key=${r.person_id} ...${theirGame(r).props}
+          aria-label=${`${nameOf(r.person_id)}: ${summary(r)}, ${r.score} points`}>
+        <${Avatar} person=${person(r.person_id)} size=${36} />
+        <span class="list-text"><strong>${nameOf(r.person_id)}</strong><small>${summary(r)}</small></span>
+        <span class="list-trailing words-trailing"><${Dots} marks=${marksOf(r)} size=${11} /><strong class=${`words-plus ${r.score >= 4 ? 'high' : ''}`}>+${r.score}</strong></span>
+      </li>`)}
+    </ul>
+  </section>`;
 }
 
 function TwelveHelp({ open, onClose }) {

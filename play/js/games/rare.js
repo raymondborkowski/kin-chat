@@ -5,7 +5,7 @@ import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { weekday } from '../core.js';
 import { state, useStore, local, myDaily, recordDaily, closeGame, nameOf, person } from '../state.js';
 import { GameBar, Avatar, useToast, Countdown, Sheet, shareText, vibrate } from '../ui.js';
-import { loadCss, rareKeys, plural, pointsText, wait, todayRows, useKeyboardSafe, Headline, Fact } from './explore.js';
+import { loadCss, rareKeys, plural, pointsText, wait, todayRows, useKeyboardSafe, Headline, Fact, theirGame } from './explore.js';
 
 loadCss('rare');
 
@@ -13,7 +13,7 @@ const TRIES = 3;
 const MISSES = 10;
 
 // RareTier: name, emoji, points range; colors live in css/rare.css (.tier-1 … .tier-4).
-const TIERS = {
+export const TIERS = {
   1: { name: 'Common', emoji: '⚪️', points: '1–2' },
   2: { name: 'Uncommon', emoji: '🟢', points: '3–4' },
   3: { name: 'Rare', emoji: '🔵', points: '5' },
@@ -22,13 +22,17 @@ const TIERS = {
 
 const key = () => `rare.${state.today}.${state.user.id}`;
 
+/** RarePlay (Kin/PlayRare.swift): the answers typed that weren't on the list, in order: {"misses": [...]}. */
+const LONGEST = 40;
+const rarePlay = (p) => ({ misses: (p.missed || []).slice(0, MISSES).map((m) => String(m).slice(0, LONGEST)) });
+
 /** The game in progress on this device, if it fits today's list. */
 function progressOf(puzzle) {
   const saved = local.get(key());
   if (saved && Array.isArray(saved.answers) && saved.answers.every((i) => puzzle.answers[i])) {
-    return { answers: saved.answers, misses: saved.misses || 0 };
+    return { answers: saved.answers, misses: saved.misses || 0, missed: Array.isArray(saved.missed) ? saved.missed : [] };
   }
-  return { answers: [], misses: 0 };
+  return { answers: [], misses: 0, missed: [] };
 }
 
 const isOver = (p, puzzle) => p.answers.length >= (puzzle.tries || TRIES) || p.misses >= (puzzle.misses || MISSES);
@@ -42,7 +46,7 @@ function match(puzzle, typed) {
 
 /** RareGame.answers: positions in the day's list, read back from a result ("12,40,3"). */
 const answersOf = (row) => String(row.detail || '').split(',').filter((x) => /^[+-]?\d+$/.test(x)).map(Number);
-const found = (row, puzzle) => answersOf(row).filter((i) => puzzle.answers[i]);
+export const found = (row, puzzle) => answersOf(row).filter((i) => puzzle.answers[i]);
 const score = (answers, puzzle) => Math.max(0, ...answers.map((i) => puzzle.answers[i].points));
 
 /** RareGame.summary */
@@ -69,7 +73,7 @@ function shareTextFor(number, tiers, points) {
 }
 
 /** One gem: its color, the answer, its tier and points. The tier is spelled out, never color alone. */
-const GemRow = ({ answer, fresh }) => html`<div class=${`gem-row tier-${answer.tier} ${fresh ? 'fresh' : ''}`} role="listitem"
+export const GemRow = ({ answer, fresh }) => html`<div class=${`gem-row tier-${answer.tier} ${fresh ? 'fresh' : ''}`} role="listitem"
     aria-label=${`${answer.name}. ${TIERS[answer.tier].name}, ${plural(answer.points, 'point')}`}>
   <${GemIcon} tier=${answer.tier} />
   <span class="gem-text"><strong>${answer.name}</strong><small>${TIERS[answer.tier].name}</small></span>
@@ -113,7 +117,7 @@ function RareGame() {
     finishing.current = true;
     input.current?.blur();
     await wait(900);
-    recordDaily('rare', score(final.answers, puzzle), final.answers.join(',').slice(0, 400));
+    recordDaily('rare', score(final.answers, puzzle), final.answers.join(',').slice(0, 400), rarePlay(final));
     setShowResults(true);
     window.scrollTo(0, 0);
   };
@@ -137,7 +141,7 @@ function RareGame() {
     if (index < 0) {
       setShake((n) => n + 1);
       vibrate([30, 40, 30]);
-      const next = { ...p, misses: p.misses + 1 };
+      const next = { ...p, misses: p.misses + 1, missed: [...(p.missed || []), typed.slice(0, LONGEST)] };
       update(next);
       if (isOver(next, puzzle)) {
         setText('');
@@ -250,7 +254,7 @@ function RareResults({ puzzle, toast }) {
         ${today.map((r) => {
           const picks = found(r, puzzle);
           const name = nameOf(r.person_id);
-          return html`<li class=${`list-row rare-person ${r.person_id === state.me.id ? 'me' : ''}`} key=${r.person_id}
+          return html`<li class=${`list-row rare-person ${theirGame(r).class}`} key=${r.person_id} ...${theirGame(r).props}
               aria-label=${`${name}: ${picks.length ? picks.map((i) => `${puzzle.answers[i].name}, ${TIERS[puzzle.answers[i].tier].name}`).join('; ') : 'no gems'}. ${plural(r.score, 'point')}`}>
             <${Avatar} person=${person(r.person_id)} size=${36} />
             <span class="list-text"><strong>${name}</strong>
