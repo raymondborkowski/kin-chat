@@ -1,0 +1,46 @@
+/* Two Truths (js/games/truths.js). */
+.g-truths { overflow-x: clip; }
+.truths-round { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 16px; animation: truths-in .35s var(--ease) both; }
+@keyframes truths-in { from { opacity: 0; transform: translateX(24px); } }
+.truths-round .trio-head { padding: 0; }
+.truths-dots { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.truths-pills { display: flex; gap: 8px; }
+.truths-pills .pill { width: 22px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--on-surface) 12%, transparent); transition: all .35s var(--ease-spring); }
+.truths-pills .pill.current { width: 34px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--on-surface) 60%, transparent); }
+.truths-pills .pill.right { background: var(--trio-green); }
+.truths-pills .pill.wrong { background: var(--trio-red); }
+.truths-count { font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.truths-prompt { color: var(--on-surface-variant); font-size: 15px; }
+.truths-prompt.right, .truths-prompt.wrong { font-weight: 700; }
+.truths-prompt.right { color: color-mix(in srgb, var(--trio-green) 80%, var(--on-surface)); }
+.truths-prompt.wrong { color: color-mix(in srgb, var(--trio-red) 85%, var(--on-surface)); }
+.truths-statements { display: flex; flex-direction: column; gap: 12px; }
+.truths-statement {
+  display: flex; align-items: flex-start; gap: 12px; min-height: 72px; width: 100%; padding: 18px; text-align: left;
+  border: 0; border-radius: 20px; background: var(--surface-low); box-shadow: inset 0 0 0 1.5px var(--outline-variant), var(--shadow);
+  transition: transform .15s var(--ease), box-shadow .2s, background .2s, opacity .2s;
+}
+button.truths-statement:not([aria-disabled="true"]):active { transform: scale(.97); }
+button.truths-statement[aria-disabled="true"] { cursor: default; }
+.truths-text { flex: 1; font: 600 16px/1.4 var(--font-display); }
+.truths-statement.truth { background: color-mix(in srgb, var(--trio-green) 6%, var(--surface-low)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--trio-green) 50%, transparent); }
+.truths-statement.truth:not(.picked) { opacity: .85; }
+.truths-statement.fake { background: color-mix(in srgb, var(--trio-red) 12%, var(--surface-low)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--trio-red) 50%, transparent); }
+.truths-statement.picked.truth { box-shadow: inset 0 0 0 3px var(--trio-green); }
+.truths-statement.picked.fake { box-shadow: inset 0 0 0 3px var(--trio-red); }
+.truths-tag { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; animation: pop-in .3s var(--ease-spring) both; }
+.truths-tag small { font-size: 11px; font-weight: 700; color: var(--on-surface-variant); }
+.tag { display: inline-flex; align-items: center; gap: 3px; padding: 4px 9px 4px 6px; border-radius: 12px; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.tag.truth { background: var(--trio-green); }
+.tag.fake { background: var(--trio-red); }
+.tag .icon { width: 14px; height: 14px; }
+.truths-why { animation: drop .3s var(--ease) both; }
+.truths-fakes { display: flex; flex-direction: column; gap: 12px; }
+.truths-fakes .card-title { margin: 0; }
+.truths-fake { display: flex; gap: 12px; align-items: flex-start; padding: 16px; }
+.truths-fake > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.truths-topic { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: hsl(var(--hue) 70% 32%); }
+@media (prefers-color-scheme: dark) { .truths-topic { color: hsl(var(--hue) 80% 75%); } }
+.truths-lie { font: 600 16px/1.4 var(--font-display); }
+.truths-fake .muted { font-size: 14px; }
+.g-truths .bottom-action { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--surface) 30%); }
