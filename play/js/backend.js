@@ -1,0 +1,146 @@
+// The live backend: Supabase, signed in with Google. The same tables and RPCs the iPhone app uses.
+import { SUPABASE_URL, SUPABASE_KEY, REDIRECT_BASE } from './config.js';
+
+let client;
+
+async function supabase() {
+  if (client) return client;
+  const { createClient } = await import('../vendor/supabase.js');
+  // Implicit flow: the session comes back in the URL's #fragment, so ?code= and ?invite= survive the trip.
+  client = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'kin.auth' },
+  });
+  return client;
+}
+
+/** Turns server errors into something a grandparent can act on. */
+export function friendly(error) {
+  const text = String(error?.message || error || '');
+  const known = [
+    [/wrong code/i, "That family code didn't work. Check the link you were sent, or ask for a new one."],
+    [/too many tries/i, 'Too many tries. Please wait an hour and try again.'],
+    [/already in a family/i, "You're already in a family on this account."],
+    [/name required/i, 'Please add your name.'],
+    [/already joined/i, text],
+    [/provider is not enabled|unsupported provider/i, "Google sign-in isn't switched on yet. Please try again a little later."],
+    [/fetch|network|load failed/i, "Couldn't reach Kin-Chat. Check your connection and try again."],
+    [/JWT|token/i, 'Your sign-in expired. Please sign in again.'],
+  ];
+  return (known.find(([re]) => re.test(text)) || [null, 'Something went wrong. Please try again.'])[1];
+}
+
+function must({ data, error }) {
+  if (error) throw error;
+  return data;
+}
+
+export const live = {
+  demo: false,
+
+  /** The signed-in user (after any Google redirect has been read from the URL), or null. */
+  async user() {
+    const sb = await supabase();
+    const { data } = await sb.auth.getSession();
+    if (location.hash.includes('access_token') || location.hash.includes('error')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+    return data.session?.user ?? null;
+  },
+
+  /** Whether Google sign-in is switched on for the project, so we never send someone to an error page. */
+  async googleEnabled() {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
+      return (await res.json())?.external?.google === true;
+    } catch { return true; }
+  },
+
+  async signInWithGoogle(query) {
+    if (!(await this.googleEnabled())) throw new Error('provider is not enabled');
+    const sb = await supabase();
+    must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: REDIRECT_BASE + query } }));
+  },
+
+  async signOut() {
+    const sb = await supabase();
+    await sb.auth.signOut();
+  },
+
+  /** "Hi Joan, Megan invited you to the Millers." Works before signing in. */
+  async invitePreview(token) {
+    const sb = await supabase();
+    const rows = must(await sb.rpc('invite_preview', { p_token: token }));
+    return rows?.[0] ?? null;
+  },
+
+  /** The homes behind a family code, for someone joining who wasn't added first. */
+  async households(code) {
+    const sb = await supabase();
+    const rows = must(await sb.rpc('family_households', { code: code.trim() })) || [];
+    const homes = [];
+    for (const r of rows) {
+      let home = homes.find((h) => h.id === r.household_id);
+      if (!home) homes.push((home = { id: r.household_id, name: r.household, kids: [] }));
+      if (r.kid_name) home.kids.push(r.kid_name);
+    }
+    return homes;
+  },
+
+  async joinWithCode(code, name, householdId, householdName) {
+    const sb = await supabase();
+    must(await sb.rpc('join_family_as_new', {
+      code: code.trim(), my_name: name.trim(),
+      p_household_id: householdId || null, p_household_name: householdId ? null : householdName.trim(),
+    }));
+  },
+
+  /** False if the link expired or was used; throws for anything else. */
+  async acceptInvite(token) {
+    const sb = await supabase();
+    return must(await sb.rpc('accept_invite', { p_token: token })) != null;
+  },
+
+  /** Me, found by my sign-in (people.user_id = auth.uid()), or null if I haven't joined a family. */
+  async me(user) {
+    const sb = await supabase();
+    return must(await sb.from('people').select('id, family_id, name, emoji').eq('user_id', user.id).maybeSingle());
+  },
+
+  async family(familyId) {
+    const sb = await supabase();
+    const [family, people] = await Promise.all([
+      sb.from('families').select('id, name').eq('id', familyId).maybeSingle(),
+      sb.from('people').select('id, name, emoji, role, leaderboards, in_memory, user_id, uses_app'),
+    ]);
+    return { family: must(family), people: must(people) || [] };
+  },
+
+  /** Today's three puzzles from the shared schedule. */
+  async puzzles(day) {
+    const sb = await supabase();
+    const rows = must(await sb.from('daily_puzzles').select('game, payload').eq('day', day)) || [];
+    return Object.fromEntries(rows.map((r) => [r.game, r.payload]));
+  },
+
+  /** The family's results since `since`, plus all of my own Daily Words for streaks. */
+  async results(since, meId) {
+    const sb = await supabase();
+    const [word, daily, mine] = await Promise.all([
+      sb.from('word_results').select('person_id, day, guesses, solved, grid').gte('day', since),
+      sb.from('daily_results').select('person_id, day, game, score, detail').gte('day', since),
+      sb.from('word_results').select('person_id, day, guesses, solved, grid').eq('person_id', meId),
+    ]);
+    return { word: must(word) || [], daily: must(daily) || [], myWords: must(mine) || [] };
+  },
+
+  /** A finished game, once. If another device already saved this day, the first one stays. */
+  async saveWord(row) {
+    const sb = await supabase();
+    must(await sb.from('word_results').upsert(row, { onConflict: 'person_id,day', ignoreDuplicates: true }));
+  },
+
+  async saveDaily(row) {
+    const sb = await supabase();
+    must(await sb.from('daily_results').upsert(row, { onConflict: 'person_id,day,game', ignoreDuplicates: true }));
+  },
+};
