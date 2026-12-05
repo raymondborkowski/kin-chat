@@ -658,3 +658,23 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .card-head .card-title { margin: 0; }
 .still-to-play { padding: 10px 4px 0; }
+
+/* ---------- Add to Home Screen ---------- */
+
+.install-banner {
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px;
+  border-radius: var(--radius-l); background: var(--primary-container); color: var(--on-primary-container);
+}
+.install-banner img { border-radius: 9px; flex: none; }
+.install-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.install-banner-text strong { font-weight: 600; font-size: 15px; }
+.install-banner-text small { font-size: 13px; opacity: .85; }
+.install-banner .btn { min-height: 36px; padding: 0 18px; }
+.install-banner .icon-btn { color: inherit; }
+.install-sheet { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-bottom: 4px; }
+.install-app-icon { border-radius: 18px; box-shadow: var(--shadow); }
+.install-steps { list-style: none; margin: 4px 0 8px; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.install-steps li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface-container); font-size: 15px; }
+.step-n { width: 28px; height: 28px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 14px; }
+.ios-share { vertical-align: -4px; color: #0A84FF; }
+.install-card .install-steps li { background: var(--surface); }

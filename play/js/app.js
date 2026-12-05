@@ -19,31 +19,124 @@ import { EXTRA_GAMES } from './games/registry.js';
 
 let installEvent = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; set({ canInstall: true }); });
-addEventListener('appinstalled', () => { installEvent = null; set({ canInstall: false }); });
-const standalone = () => matchMedia('(display-mode: standalone)').matches;
+addEventListener('appinstalled', () => { installEvent = null; set({ canInstall: false, installed: true }); });
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
 
-async function install() {
-  if (!installEvent) return;
-  installEvent.prompt();
-  await installEvent.userChoice.catch(() => {});
-  installEvent = null;
-  set({ canInstall: false });
+/**
+ * How this browser adds Kin-Chat to the Home Screen, or null if it's already there (or a computer):
+ * 'prompt'  Chrome and friends on Android: one tap opens the browser's own Install box.
+ * 'ios'     iPhone and iPad: no button a site can press, so we show the Share → Add to Home Screen steps.
+ * 'menu'    Other Android browsers: Add to Home screen from the browser's menu.
+ */
+function installKind(s = state) {
+  if (standalone() || s.installed) return null;
+  if (s.canInstall) return 'prompt';
+  if (isIOS) return 'ios';
+  if (isAndroid || isDemo) return isDemo && !isAndroid && !isIOS ? 'prompt' : 'menu';
+  return null;
 }
 
-function InstallCard({ dismissible }) {
+async function install() {
+  if (!installEvent) return false;
+  installEvent.prompt();
+  const choice = await installEvent.userChoice.catch(() => null);
+  installEvent = null;
+  set({ canInstall: false, installed: choice?.outcome === 'accepted' });
+  return true;
+}
+
+const ShareGlyph = () => html`<svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path fill="currentColor" d="M12 2.5 7.8 6.7l1.1 1.1 2.3-2.3V15h1.6V5.5l2.3 2.3 1.1-1.1zM5 10v10.5c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V10h-4v1.6h2.4v8.8H6.6v-8.8H9V10z"/></svg>`;
+
+/** The steps for browsers a site can't install from with one tap. */
+function InstallSteps({ kind }) {
+  if (kind === 'ios') return html`<ol class="install-steps">
+    <li><span class="step-n">1</span><span>Tap <strong>Share</strong> <${ShareGlyph} /> in Safari's toolbar${isIOS && /CriOS|FxiOS|EdgiOS/.test(ua) ? ' (or your browser\'s menu)' : ''}</span></li>
+    <li><span class="step-n">2</span><span>Scroll down and tap <strong>Add to Home Screen</strong></span></li>
+    <li><span class="step-n">3</span><span>Tap <strong>Add</strong>. Kin-Chat is on your Home Screen.</span></li>
+  </ol>`;
+  return html`<ol class="install-steps">
+    <li><span class="step-n">1</span><span>Tap your browser's menu <strong>⋮</strong> in the corner</span></li>
+    <li><span class="step-n">2</span><span>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong></span></li>
+    <li><span class="step-n">3</span><span>Tap <strong>Add</strong> or <strong>Install</strong></span></li>
+  </ol>`;
+}
+
+/** Opens the Install box straight away where the browser allows it; otherwise the steps. */
+async function startInstall(showSteps) {
+  if (await install()) return;
+  showSteps();
+}
+
+/**
+ * Offered once, by itself, the first time someone reaches Today (right after joining, usually):
+ * the moment they're most likely to want it. Closing it leaves the slim banner at the top of Today.
+ */
+function InstallSheet({ open, onClose, kind }) {
+  const [steps, setSteps] = useState(false);
+  const showSteps = steps || kind !== 'prompt';
+  return html`<${Sheet} open=${open} onClose=${onClose} title="Add Kin-Chat to your Home Screen" done=${null}>
+    <div class="install-sheet">
+      <img src="icons/icon-192.png" width="72" height="72" alt="" class="install-app-icon" />
+      <h2 class="sheet-title">Put Kin-Chat on your Home Screen</h2>
+      <p class="muted">Today's puzzles in one tap, full screen, like any other app. No app store needed.</p>
+      ${showSteps
+        ? html`<${InstallSteps} kind=${kind === 'prompt' ? 'menu' : kind} /><button class="btn filled big wide" onClick=${onClose}>Done</button>`
+        : html`<button class="btn filled big wide" onClick=${async () => { if (await install()) onClose(); else setSteps(true); }}>
+            <${Icon} name="install" size=${20} /> Add to Home Screen</button>`}
+      <button class="btn text" onClick=${onClose}>Not now</button>
+    </div>
+  </${Sheet}>`;
+}
+
+/** A slim reminder at the top of Today until it's installed or closed. */
+function InstallBanner({ onSteps }) {
   const s = useStore();
-  const [hidden, setHidden] = useState(() => dismissible && local.get('install.dismissed', false));
-  if (standalone() || hidden || !(s.canInstall || isDemo)) return null;
+  const [hidden, setHidden] = useState(() => local.get('install.dismissed', false));
+  const kind = installKind(s);
+  if (!kind || hidden) return null;
+  return html`<section class="install-banner" aria-label="Add Kin-Chat to your Home Screen">
+    <img src="icons/icon-192.png" width="36" height="36" alt="" />
+    <span class="install-banner-text"><strong>Add to Home Screen</strong><small>One tap, like an app</small></span>
+    <button class="btn filled" onClick=${() => (kind === 'prompt' ? startInstall(onSteps) : onSteps())}>Add</button>
+    <button class="icon-btn" aria-label="Not now" onClick=${() => { local.set('install.dismissed', true); setHidden(true); }}><${Icon} name="close" size=${20} /></button>
+  </section>`;
+}
+
+/** On Me, always there until it's installed. */
+function InstallCard() {
+  const s = useStore();
+  const [steps, setSteps] = useState(false);
+  const kind = installKind(s);
+  if (!kind) return null;
   return html`<section class="card install-card" aria-labelledby="install-title">
     <span class="install-icon"><${Icon} name="install" /></span>
     <div>
-      <h2 id="install-title">Add Kin-Chat to your home screen</h2>
+      <h2 id="install-title">Add Kin-Chat to your Home Screen</h2>
       <p class="muted">Open today's puzzles in one tap, full screen, like any other app.</p>
-      <button class="btn filled" onClick=${install}>Add to home screen</button>
+      ${steps || kind !== 'prompt'
+        ? html`<${InstallSteps} kind=${kind === 'prompt' ? 'menu' : kind} />`
+        : html`<button class="btn filled" onClick=${() => startInstall(() => setSteps(true))}>Add to Home Screen</button>`}
     </div>
-    ${dismissible && html`<button class="icon-btn install-close" aria-label="Not now"
-        onClick=${() => { local.set('install.dismissed', true); setHidden(true); }}><${Icon} name="close" size=${20} /></button>`}
   </section>`;
+}
+
+/** Today's install offer: the sheet once, by itself, then the banner. */
+function InstallOffer() {
+  const s = useStore();
+  const kind = installKind(s);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!kind || local.get('install.offered', false)) return;
+    // A moment after Today appears, so it doesn't land on top of the page loading.
+    const t = setTimeout(() => { local.set('install.offered', true); setOpen(true); }, 1200);
+    return () => clearTimeout(t);
+  }, [kind]);
+  return html`<${InstallBanner} onSteps=${() => setOpen(true)} />
+    <${InstallSheet} open=${open && !!kind} onClose=${() => setOpen(false)} kind=${kind} />`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -353,13 +446,13 @@ function Today() {
       <h1>Today</h1>
       <p class="muted">${date}</p>
     </header>
+    <${InstallOffer} />
     <${ProgressRow} plan=${plan} />
     ${next ? html`<${UpNext} game=${next.game} st=${next.state} key=${next.game.id} />` : plan.length > 0 && html`<${AllDone} plan=${plan} />`}
     ${rest.length > 0 && html`<section aria-labelledby="games-title">
       <h2 id="games-title" class="section-title">${next ? 'Also today' : "Today's games"}</h2>
       <ul class="game-rows card flush">${rest.map((g) => html`<${GameRow} game=${g.game} st=${g.state} key=${g.game.id} />`)}</ul>
     </section>`}
-    <${InstallCard} dismissible=${true} />
     <${GroupTodayBoard} />
     <${GroupPicker} open=${picking} onClose=${() => setPicking(false)} />
   </main>`;
@@ -570,7 +663,7 @@ function Me() {
           <span class=${`bar ${n ? '' : 'zero'}`} style=${`--w:${Math.max(8, (n / maxDist) * 100)}%`}><span>${n}</span></span></li>`)}
       </ol>
     </section>
-    <${InstallCard} dismissible=${false} />
+    <${InstallCard} />
     <section class="card account" aria-labelledby="account-title">
       <h2 id="account-title" class="card-title">Account</h2>
       <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in with Google as ${s.user?.email || 'you'}.`}</p>
