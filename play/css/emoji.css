@@ -1,0 +1,39 @@
+/* Emoji Riddle (js/games/emoji.js). */
+.emoji-play { display: flex; flex-direction: column; gap: 18px; padding: 4px 20px 16px; }
+.emoji-play .trio-head { padding: 0; gap: 14px; }
+.emoji-board {
+  width: 100%; padding: 26px 24px; border-radius: var(--radius-l); background: var(--surface-low);
+  box-shadow: inset 0 0 0 1px var(--outline-variant), var(--shadow);
+  font-size: clamp(44px, 14vw, 72px); line-height: 1.2; text-align: center; overflow-wrap: anywhere;
+}
+.emoji-board.small { font-size: 52px; padding: 18px; }
+.emoji-dots { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--on-surface-variant); font-size: 15px; font-weight: 500; }
+.emoji-hints { display: flex; flex-direction: column; gap: 10px; }
+.emoji-hint { display: flex; gap: 12px; align-items: flex-start; padding: 16px; animation: drop .3s var(--ease) both; }
+.emoji-hint-icon { font-size: 20px; line-height: 1.4; }
+.emoji-hint-title { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--on-surface-variant); }
+.emoji-pattern { font: 700 clamp(17px, 5vw, 21px)/1.4 ui-monospace, "Roboto Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.emoji-clue { font-weight: 500; }
+.emoji-wrong { display: flex; flex-direction: column; gap: 8px; padding: 0 6px; }
+.emoji-wrong li { display: flex; align-items: center; gap: 10px; font-weight: 500; color: var(--on-surface-variant); }
+.emoji-wrong .order-mark { width: 22px; height: 22px; }
+.emoji-wrong .order-mark .icon { width: 14px; height: 14px; }
+.emoji-actions { flex-wrap: nowrap; }
+.emoji-actions .btn { flex: 1; min-width: 0; white-space: nowrap; }
+.emoji-cost { text-align: center; font-size: 13px; }
+.emoji-answer {
+  position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 10px; padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--surface); box-shadow: 0 -1px 0 var(--outline-variant);
+}
+.emoji-input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 20px; border: 0; border-radius: 24px; font-weight: 500;
+  background: var(--surface-highest); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--outline-variant);
+}
+.emoji-input:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--primary); }
+.emoji-input:disabled { opacity: .5; }
+.emoji-answer .btn { flex: none; min-height: 48px; border-radius: 24px; }
+.emoji-confirm { display: flex; flex-direction: column; gap: 10px; }
+.emoji-reveal { align-items: center; text-align: center; }
+.emoji-reveal h2 { font: 800 clamp(24px, 7vw, 30px)/1.2 var(--font-display); }
+.emoji-small { font-size: 48px; line-height: 1.2; }
+.emoji-example { display: flex; flex-direction: column; gap: 10px; }
