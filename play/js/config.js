@@ -16,4 +16,4 @@ export const GET_APP_URL = 'https://testflight.apple.com/join/9fxE4G1s';
 
 /** Sign in with Apple on the web needs Apple's web Services ID and secret set on the server
     (see docs in the Kin repo). Until then only Google is offered here; the iPhone app has its own Apple sign-in. */
-export const APPLE_WEB = false;
+export const APPLE_WEB = true;
