@@ -15,12 +15,9 @@ import { GroupsGame, groupsProgress } from './groups.js';
 import { ClosestGame, closestTyped } from './closest.js';
 import { EXTRA_GAMES } from './games/registry.js';
 import { PLAYS } from './plays/registry.js';
-<<<<<<< HEAD
 // Alerts (Web Push): the Me switch, Today's one-time card, and opening what an alert was about.
 import { AlertsCard, AlertsNudge, forgetAlerts, followPendingLink } from './push.js';
-=======
 import { LeagueShare } from './league-share.js';
->>>>>>> refs/heads/map-cards
 
 // ---------------------------------------------------------------------------------------------
 // Install: Android offers it through beforeinstallprompt; we show our own friendly card instead.
