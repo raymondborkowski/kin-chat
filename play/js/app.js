@@ -1551,5 +1551,22 @@ render(html`<${App} />`, document.getElementById('app'));
 boot();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A home-screen app is rarely fully closed, so look for a new version whenever it comes back on screen,
+  // and switch to it as soon as it's ready: straight away, or once I'm out of a game (progress is saved).
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  let pending = false;
+  const reloadWhenFree = () => {
+    if (state.game || state.personDay || state.personPage || state.theirGame) return;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || pending) return;
+    pending = true;
+    reloadWhenFree();
+    window.addEventListener('popstate', () => setTimeout(reloadWhenFree, 300));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reloadWhenFree(); });
+  });
 }
