@@ -113,12 +113,12 @@ export const leagueText = (rows) => {
 };
 
 /** The League's Share: this week's top five as a picture, with the standings as text. */
-export function LeagueShare({ rows }) {
+export function LeagueShare({ rows, circle = false }) {
   const [toastView, toast] = useToast();
   if (!rows.length) return null;
   return html`<div class="league-share">
     <${ShareButton} text=${leagueText(rows)} card=${() => leagueCard(rows, state.today)} toast=${toast}
-      title="This week in the League" label="Share this week" className="btn outlined wide" />
+      title="This week in the League" label="Share this week" className=${circle ? 'glass-circle accent' : 'btn outlined wide'} />
     ${toastView}
   </div>`;
 }

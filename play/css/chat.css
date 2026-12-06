@@ -190,3 +190,19 @@ body.chat-typing .chat-thread { bottom: var(--chat-kb, 0px); }
 .photo-viewer::backdrop { background: #000; }
 .photo-viewer img { width: 100%; height: 100%; object-fit: contain; }
 .photo-viewer .icon-btn { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; color: #fff; background: rgb(255 255 255 / .15); }
+
+/* ---------- iOS list look ---------- */
+.chat-badge { background: #FF3B30; box-shadow: none; top: -7px; left: 15px; }
+.chat-inbox .chat-rows { margin: 0 0 0 calc(-1 * var(--margin) + 4px); border-top: .5px solid var(--separator); }
+.chat-inbox .chat-rows li + li { border-top: 0; }
+.chat-inbox .chat-rows li { position: relative; border-bottom: .5px solid var(--separator); margin-left: 16px; }
+.chat-inbox .chat-row { padding: 10px 8px 10px 0; gap: 12px; margin-left: -12px; }
+.chat-mark { --size: 54px; width: 54px; height: 54px; font-size: 28px; box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--tint) 30%, transparent); }
+.chat-row-top strong { font-size: 17px; }
+.chat-row-top small { font-size: 15px; }
+.chat-row-top small.unread { color: var(--accent); font-weight: 400; }
+.chat-row-preview { font-size: 15px; }
+.chat-count { min-width: 24px; height: 24px; border-radius: 12px; font: 700 13px/24px var(--font); background: var(--accent); }
+.chat-thread { bottom: calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); background: transparent; }
+.chat-head { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 .5px 0 var(--separator); }
+.chat-composer { background: transparent; border-top: 0; }

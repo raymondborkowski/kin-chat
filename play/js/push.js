@@ -119,18 +119,18 @@ export function AlertsCard() {
   useEffect(() => { if (s.alerts === undefined) checkAlerts(); }, []);
   if (!support) return null;
   const on = s.alerts === 'on';
-  return html`<section class="card alerts-card" aria-labelledby="alerts-title">
-    <h2 id="alerts-title" class="card-title">Alerts</h2>
-    ${support === 'ok'
-      ? html`<label class="switch-row">
-          <span><strong><${Icon} name="bell" size=${18} /> Alerts: ${on ? 'on' : 'off'}</strong>
-            <small>${on ? 'This device gets a nudge when your group plays.' : 'Get a nudge on this device when your group plays.'}</small></span>
+  return html`${support === 'ok'
+      ? html`<label class="ios-row alerts-card">
+          <span class="sq-icon" style="--tint:#FF383C" aria-hidden="true"><${Icon} name="bellFill" /></span>
+          <span class="row-label">Alerts<small>${on ? 'This device gets a nudge when your group plays.' : 'Get a nudge on this device when your group plays.'}</small></span>
           <input type="checkbox" role="switch" class="switch" checked=${on} disabled=${s.alerts === 'busy'}
             aria-label="Alerts on this device" onChange=${() => (on ? turnOffAlerts() : turnOnAlerts())} />
         </label>`
-      : html`<p><strong>Alerts: off</strong></p><${AlertsHelp} support=${support} />`}
-    ${s.alertsError && html`<p class="error small" role="alert">${s.alertsError}</p>`}
-  </section>`;
+      : html`<div class="ios-row alerts-card">
+          <span class="sq-icon" style="--tint:#FF383C" aria-hidden="true"><${Icon} name="bellFill" /></span>
+          <span class="row-label">Alerts</span><span class="row-value">Off</span></div>
+        <div class="ios-sub"><${AlertsHelp} support=${support} /></div>`}
+    ${s.alertsError && html`<div class="ios-sub"><p class="error small" role="alert">${s.alertsError}</p></div>`}`;
 }
 
 /** Once, after a first finished game: the moment someone sees why they'd want it. */

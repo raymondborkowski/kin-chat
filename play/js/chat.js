@@ -5,7 +5,7 @@ import { linkRoutes } from './push.js';
 import { html, useState, useEffect, useRef, useLayoutEffect } from '../vendor/preact-htm.js';
 import { state, set, useStore, switchGroup, person, isDemo } from './state.js';
 import { firstName } from './core.js';
-import { Icon, Avatar, Sheet, MiniGrid, useToast, vibrate } from './ui.js';
+import { Icon, Avatar, Sheet, MiniGrid, useToast, vibrate, tintFor } from './ui.js';
 import {
   chat, start, stop, refreshAll, openedThread, closedThread, send, retry, unsend, react, report, setBlocked, setMuted,
   isBlocked, reactionsTo, typingPeople, typed, photoURL, preparePhoto, spoilerWord, mightSpoil, gameShare, preview,
@@ -22,7 +22,7 @@ if (![...document.querySelectorAll('link[rel=stylesheet]')].some((l) => l.href =
 
 // Material Symbols (Apache 2.0) the rest of the app doesn't use.
 const GLYPHS = {
-  chat: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z',
+  chat: 'M4 3h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H9.5L5 18.5V15H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm16 4.2A3 3 0 0 1 23 10v6a3 3 0 0 1-3 3h-1v3.5L14.5 19H11a3 3 0 0 1-2.6-1.5l1.6-1.2h5a4 4 0 0 0 4-4z',
   send: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z',
   more: 'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   reply: 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z',
@@ -156,12 +156,14 @@ function Inbox() {
   useStore();
   const list = rows();
   return html`<main class="tab-page chat-inbox" id="main">
-    <header class="page-head"><h1>Chats</h1></header>
-    <ul class="card flush chat-rows" aria-label="Your groups' chats">
+    <header class="page-head"><div class="toolbar"><span></span>
+      <button class="glass-circle accent" aria-label="Start a new group" onClick=${() => set({ phase: 'join', adding: true, starting: true })}><${Icon} name="add" size=${26} /></button>
+    </div><h1>Chats</h1></header>
+    <ul class="chat-rows" aria-label="Your groups' chats">
       ${list.map((r) => html`<li key=${r.group.family.id}>
         <button class="chat-row" onClick=${() => openThread(r.group.family.id)}
             aria-label=${`${r.group.family.name}${r.unread ? `, ${r.unread} unread` : ''}. ${r.line}`}>
-          <span class="avatar" style="--size:54px" aria-hidden="true">${groupEmoji(r.group.family)}</span>
+          <span class="group-mark chat-mark" style=${`--tint:${tintFor(r.group.family.id)}`} aria-hidden="true">${groupEmoji(r.group.family)}</span>
           <span class="chat-row-text">
             <span class="chat-row-top">
               <strong>${r.group.family.name}</strong>
@@ -173,6 +175,7 @@ function Inbox() {
               ${r.unread > 0 && html`<span class=${`chat-count ${r.muted ? 'muted' : ''}`}>${r.unread}</span>`}
             </span>
           </span>
+          <span class="chevron" aria-hidden="true"><${Icon} name="chevronRight" size=${14} /></span>
         </button>
       </li>`)}
     </ul>
@@ -578,15 +581,19 @@ function PhotoViewer({ url, onClose }) {
 export function BlockedPeople() {
   const s = useStore();
   const list = s.people.filter((p) => p.id !== s.me?.id && isBlocked(p.id)).sort((a, b) => a.name.localeCompare(b.name));
-  return html`<section class="card blocked-card" aria-labelledby="blocked-title">
-    <h2 id="blocked-title" class="card-title">Blocked People</h2>
-    ${list.length
-      ? html`<ul class="list">${list.map((p) => html`<li class="list-row" key=${p.id}>
-          <${Avatar} person=${p} size=${36} />
-          <span class="list-text"><strong>${p.name}</strong></span>
-          <button class="btn outlined" onClick=${() => setBlocked(p.id, false)}>Unblock</button>
-        </li>`)}</ul>
-        <p class="fine-print">You don't see messages or reactions from people you've blocked, and neither of you gets alerts about the other. They aren't told.</p>`
-      : html`<p class="muted">Nobody blocked. You can block someone from the menu on one of their chat messages.</p>`}
+  return html`<section class="ios-section blocked-card" aria-labelledby="blocked-title">
+    <h2 id="blocked-title" class="ios-header">Blocked People</h2>
+    <div class=${`ios-list ${list.length ? '' : 'no-icons'}`}>
+      ${list.length
+        ? list.map((p) => html`<div class="ios-row" key=${p.id}>
+            <${Avatar} person=${p} size=${29} />
+            <span class="row-label">${p.name}</span>
+            <button class="btn text" onClick=${() => setBlocked(p.id, false)}>Unblock</button>
+          </div>`)
+        : html`<p class="ios-row plain muted">Nobody blocked</p>`}
+    </div>
+    <p class="ios-footer">${list.length
+      ? "You don't see messages or reactions from people you've blocked, and neither of you gets alerts about the other. They aren't told."
+      : 'You can block someone from the menu on one of their chat messages.'}</p>
   </section>`;
 }

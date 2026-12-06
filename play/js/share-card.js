@@ -289,6 +289,9 @@ export function ShareButton({ text: message, card, toast, title, label = 'Share'
     return () => { live = false; };
   }, [message]);
   const share = async () => shareResult({ text: message, file: file || await pending.current, toast, title });
+  if (className.includes('glass-circle')) {
+    return html`<button class=${className} onClick=${share} aria-label=${label}><${Icon} name="shareUp" size=${22} /><span class="sr-only">${label}</span></button>`;
+  }
   return html`<button class=${className} onClick=${share}>
     <${Icon} name="share" size=${20} /> ${label}</button>`;
 }
