@@ -1130,3 +1130,5 @@ li + li > .group-row::before { content: ""; position: absolute; top: 0; left: 66
 .more-buttons .btn.suggest-btn { font-size: 14px; }
 @media (max-width: 370px) { .more-buttons .btn { flex-basis: 100%; } }
 .install-banner-text strong, .install-banner-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-board { align-items: center; margin: 4px auto 10px; }
+.answer-word { letter-spacing: .06em; color: var(--text, inherit); }

@@ -4,6 +4,7 @@ import { marks, hardModeProblem, wordGrid, wordPoints, wordScore, wordShareText,
 import { state, useStore, local, myWord, recordWord, closeGame, leagueWord, nameOf, person, openTheirGame } from './state.js';
 import { GameBar, Icon, Avatar, MiniGrid, useToast, Countdown, Sheet, reducedMotion, vibrate, useKeys } from './ui.js';
 import { ShareButton, panel, tiles, pill, row, COLORS } from './share-card.js';
+import './plays/playsA.js';
 
 let validWords;
 const wordsReady = fetch(new URL('../data/words.json', import.meta.url)).then((r) => r.json()).then((list) => { validWords = new Set(list); });
@@ -109,7 +110,7 @@ export function WordGame() {
       subtitle=${subtitle} onBack=${closeGame} onHelp=${() => setHelp(true)} />`;
 
   if (showResults && myWord()) {
-    return html`<div class="game word-game">${bar}<${WordResults} answer=${answer} number=${puzzle.number} toast=${toast} />${toastView}</div>`;
+    return html`<div class="game word-game">${bar}<${WordResults} answer=${answer} number=${puzzle.number} toast=${toast} guesses=${guesses} />${toastView}</div>`;
   }
 
   return html`<div class="game word-game">
@@ -167,8 +168,12 @@ function wordCard(number, result, { hard, streak }) {
   };
 }
 
-function WordResults({ answer, number, toast }) {
+function WordResults({ answer, number, toast, guesses: typed = [] }) {
   const mine = myWord();
+  // My board, letters and all: what I typed on this device, else what was saved with my result.
+  let saved = mine.play;
+  if (typeof saved === 'string') { try { saved = JSON.parse(saved); } catch { saved = null; } }
+  const board = (typed.length ? typed : saved?.guesses || []).map((g) => String(g).toUpperCase()).filter((g) => g.length === 5);
   const today = leagueWord().filter((r) => r.day === state.today)
     .sort((a, b) => (nameOf(a.person_id) === 'You' ? -1 : nameOf(b.person_id) === 'You' ? 1 : nameOf(a.person_id).localeCompare(nameOf(b.person_id))));
   const others = today.filter((r) => r.person_id !== mine.person_id);
@@ -185,12 +190,17 @@ function WordResults({ answer, number, toast }) {
   return html`<div class="results">
     <section class="result-head">
       <h2>${mine.solved ? `Solved in ${mine.guesses}` : 'So close'}</h2>
-      <p class="muted">${mine.solved ? 'Nice work!' : `The word was ${answer}.`}</p>
+      <p class="muted">The word was <strong class="answer-word">${answer}</strong>.${mine.solved ? ' Nice work!' : ''}</p>
       ${mine.solved && html`<p class="points-pill word">+${wordPoints(mine)} points this week</p>`}
       <p class="standing">${standing}</p>
     </section>
     <section class="card share-card">
-      <${MiniGrid} grid=${mine.grid} size=${22} />
+      ${board.length
+        ? html`<div class="pa-board result-board">${board.map((g, i) => {
+            const m = marks(g, answer);
+            return html`<div class="pa-board-row" key=${i}>${[...g].map((l, j) => html`<span class=${`tile mark ${m[j]}`}>${l}</span>`)}</div>`;
+          })}</div>`
+        : html`<${MiniGrid} grid=${mine.grid} size=${22} />`}
       ${streak > 1 && html`<p class="streak"><${Icon} name="flame" size=${18} /> ${streak}-day streak</p>`}
       <${ShareButton} text=${wordShareText(number, mine, extras)} card=${() => wordCard(number, mine, extras)} toast=${toast} />
     </section>
