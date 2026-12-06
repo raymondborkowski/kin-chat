@@ -608,6 +608,9 @@ function allPlan() {
 
 const groupsPlaying = (id) => state.groups.map((g) => g.family).filter((f) => (f.games || []).includes(id));
 
+/** "The Millers'", "Joan's". */
+const possessive = (name) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+
 /** Today's games, one card: this group's, or (in more than one group) every game from all my groups together. */
 function TodayGames({ plan }) {
   const s = useStore();
@@ -619,7 +622,7 @@ function TodayGames({ plan }) {
   const pick = (all) => { local.set('today.allGroups', all); set({ allGroups: all }); };
   return html`<section class="games-section" aria-labelledby="games-title">
     <div class="section-head">
-      <h2 id="games-title">${showingAll ? 'All my games' : `${groupMark(f)} ${f?.name || 'Your group'}'s games`}</h2>
+      <h2 id="games-title">${showingAll ? 'All my games' : `${groupMark(f)} ${possessive(f?.name || 'Your group')} games`}</h2>
       ${showingAll && html`<small>${rows.filter((g) => g.state.status === 'done').length} of ${rows.length} done</small>`}
     </div>
     ${multi && html`<div class="segmented" role="group" aria-label="Show">
