@@ -252,7 +252,7 @@ function WordHelp({ open, onClose, hard, setHard, started }) {
     <ul class="facts">
       <li>Everyone in your group gets the same word.</li>
       <li>A new word arrives at midnight.</li>
-      <li>Your result counts in the family league.</li>
+      <li>Your result counts in your group's league.</li>
     </ul>
   </${Sheet}>`;
 }

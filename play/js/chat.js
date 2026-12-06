@@ -557,7 +557,7 @@ function ThreadSheets({ sheet, setSheet, onReply, toast }) {
           <small>${muted ? "This chat's messages don't count on the Chat tab's badge." : 'Unread messages show on the Chat tab.'}</small></span>
         <input type="checkbox" class="switch" checked=${muted} disabled=${!chat.conv} onChange=${(e) => setMuted(e.currentTarget.checked)} />
       </label>
-      ${isDemo && html`<p class="fine-print">Demo family: messages you send stay on this page until you reload.</p>`}
+      ${isDemo && html`<p class="fine-print">Demo group: messages you send stay on this page until you reload.</p>`}
     </${Sheet}>`;
   }
   return null;

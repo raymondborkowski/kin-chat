@@ -135,7 +135,7 @@ function closestCard(number, q, guess, score, crowned) {
   return {
     name: `closest-wins-${number}`, kicker: 'CLOSEST WINS', number, tint: TEAL, subtitle: q.categoryTitle, big: `+${score}`,
     blocks: [target(Math.min(1, miss / (q.scoring === 'year' ? 35 : 0.5))), line(off, 30),
-      ...(crowned ? [pill('Closest in the family', '👑', COLORS.honey)] : [])],
+      ...(crowned ? [pill('Closest in the group', '👑', COLORS.honey)] : [])],
   };
 }
 

@@ -191,7 +191,7 @@ function SignIn() {
     <${Brand}>
       ${preview
         ? html`<p class="lead">Hi ${preview.person_name}! ${preview.inviter_name || 'Your family'} invited you to play with ${preview.family_name}.</p>`
-        : html`<p class="lead">${s.code ? "You're invited to your family's daily puzzles." : 'Three little puzzles a day, with your family.'}</p>`}
+        : html`<p class="lead">${s.code ? "You're invited to your group's daily puzzles." : 'Three little puzzles a day, with your people.'}</p>`}
     </${Brand}>
     <ul class="game-preview" aria-label="Today's games">
       ${BASE_GAMES.map((g) => html`<li class=${`g-${g.id}`}><span class="game-icon"><${Icon} name=${g.icon} /></span>
@@ -200,7 +200,7 @@ function SignIn() {
     <div class="signin-actions">
       ${methods.map((m) => html`<${SignInButton} provider=${m} busy=${busy === m} disabled=${!!busy} onClick=${() => go(m)} />`)}
       ${error && html`<p class="error" role="alert">${error}</p>`}
-      <p class="fine-print">${methods.length > 1 ? 'Apple or Google' : 'Google'} only signs you in, so you can pick up on any phone. In the family you're the name you choose.
+      <p class="fine-print">${methods.length > 1 ? 'Apple or Google' : 'Google'} only signs you in, so you can pick up on any phone. In your group you're the name you choose.
         ${' '}<a href="../privacy.html">Privacy</a></p>
     </div>
   </main>`;
@@ -296,7 +296,7 @@ function Join() {
     try {
       const personId = await action();
       if (personId !== false) return joined(personId);
-      setError('That invite link has expired or was already used. Ask for a new one, or use the family code.');
+      setError('That invite link has expired or was already used. Ask for a new one, or use the group code.');
     } catch (e) { setError(friendly(e)); }
     setBusy(false);
   };
@@ -323,7 +323,7 @@ function Join() {
   }
 
   return html`<main class="onboarding join" id="main">
-    <${Brand}><p class="lead">${s.adding ? 'Join another group with the code from your invite.' : 'Almost there. Tell your family who you are.'}</p></${Brand}>
+    <${Brand}><p class="lead">${s.adding ? 'Join another group with the code from your invite.' : 'Almost there. Tell your group who you are.'}</p></${Brand}>
     <form class="join-form" onSubmit=${(e) => { e.preventDefault(); if (!homes) return lookUp(); run(() => backend.joinWithCode(code, name, home === 'new' ? null : home, homeName || `${firstName(name)}'s`)); }}>
       <label class="field"><span>Your name</span>
         <input value=${name} onInput=${(e) => setName(e.currentTarget.value)} autocomplete="given-name" required maxlength="60" /></label>
@@ -1266,13 +1266,13 @@ function Me() {
     <${SignInMethods} />
     <section class="card account" aria-labelledby="account-title">
       <h2 id="account-title" class="card-title">Account</h2>
-      <p class="muted">${isDemo ? 'Demo family, on this device only.' : `Signed in as ${s.user?.email || 'you'}.`}</p>
-      <p class="muted small">Your results are saved to your family, so you can sign in on any phone and pick up where you left off.
+      <p class="muted">${isDemo ? 'Demo group, on this device only.' : `Signed in as ${s.user?.email || 'you'}.`}</p>
+      <p class="muted small">Your results are saved to your group, so you can sign in on any phone and pick up where you left off.
         Games you've started but not finished stay on this device.</p>
       <button class="btn outlined" onClick=${() => setConfirming(true)}><${Icon} name="logout" size=${18} /> Sign out</button>
       ${confirming && html`<div class="confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
         <h3 id="confirm-title">Sign out of Kin-Chat?</h3>
-        <p id="confirm-text" class="muted small">You'll need to sign in with the same Apple or Google account to get back into your family.
+        <p id="confirm-text" class="muted small">You'll need to sign in with the same Apple or Google account to get back into your groups.
           Anything not yet saved on this device (an unfinished game) is only here.</p>
         <div class="button-row start">
           <button class="btn filled danger" onClick=${signOut}>Sign out</button>
@@ -1331,7 +1331,7 @@ function App() {
   if (s.personPage) return html`<${VsPage} key=${s.personPage} /><${TheirGameSheet} />`;
   if (s.personDay && person(s.personDay)) return html`<${PersonDayPage} key=${s.personDay} /><${TheirGameSheet} />`;
   const Page = { today: Today, chat: Chat, league: League, me: Me }[s.tab];
-  return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo family · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
+  return html`<div class="shell">${isDemo && html`<p class="demo-banner">Demo group · nothing here is saved to Kin-Chat</p>`}<${Page} /><${NavBar} />
     <${TheirGameSheet} /><${InviteSheet} /></div>`;
 }
 

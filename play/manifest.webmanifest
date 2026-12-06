@@ -1,7 +1,7 @@
 {
   "name": "Kin-Chat",
   "short_name": "Kin-Chat",
-  "description": "Three little puzzles a day with your family.",
+  "description": "Three little puzzles a day with your people.",
   "id": "/kin-chat/play/",
   "start_url": "./",
   "scope": "./",
@@ -9,7 +9,7 @@
   "orientation": "portrait",
   "background_color": "#FFF8F6",
   "theme_color": "#D96046",
-  "categories": ["games", "family"],
+  "categories": ["games", "social"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

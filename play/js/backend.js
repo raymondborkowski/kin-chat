@@ -23,10 +23,10 @@ export function friendly(error) {
   const known = [
     // Suggesting a game: the server's own words are already plain.
     [/already have a game waiting|said no to this game|already plays this game|suggestion is gone|only the person who suggested|new games need a yes/i, text],
-    [/wrong code/i, "That family code didn't work. Check the link you were sent, or ask for a new one."],
+    [/wrong code/i, "That group code didn't work. Check the link you were sent, or ask for a new one."],
     [/too many tries/i, 'Too many tries. Please wait an hour and try again.'],
     [/people_user_family_key|already in (this|that) group/i, "You're already in that group."],
-    [/already in a family/i, "You're already in a family on this account."],
+    [/already in a family/i, "You're already in that group."],
     [/only the group organizer/i, 'Only the group organizer can change this.'],
     [/keep at least one game/i, 'Keep at least one game on.'],
     [/name must be/i, 'Group names can be 1 to 60 characters.'],
